@@ -1,15 +1,44 @@
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, UtensilsCrossed, Store, Printer, ArrowRight, UserPlus } from 'lucide-react';
+import {
+  Lock,
+  ShieldCheck,
+  UtensilsCrossed,
+  Store,
+  Printer,
+  ArrowRight,
+  UserPlus,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  Sparkles,
+  KeyRound,
+  Mail,
+} from 'lucide-react';
 import { API_BASE } from '../utils/realtimeOrders';
 
-export default function LoginScreen({ onLogin, onOpenRegister }) {
-  const [email, setEmail] = useState('admin@winkit.app');
-  const [password, setPassword] = useState('Winkit@2026');
+export default function LoginScreen({ onLogin, onOpenRegister, onBackToLanding, initialRole, adminMode = false }) {
+  const roleCredentials = {
+    super_admin: ['admin@winkit.app', 'Winkit@2026'],
+    food_partner: ['biryani@winkit.app', 'Partner@2026'],
+    blinkit_partner: ['mart@winkit.app', 'Partner@2026'],
+    print_partner: ['print@winkit.app', 'Partner@2026'],
+  };
+  const effectiveRole = adminMode
+    ? 'super_admin'
+    : (initialRole && initialRole !== 'super_admin' ? initialRole : 'food_partner');
+  const initCreds = roleCredentials[effectiveRole];
+  const [email, setEmail] = useState(initCreds[0]);
+  const [password, setPassword] = useState(initCreds[1]);
+  const [showPass, setShowPass] = useState(false);
+  const [showDemo, setShowDemo] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setLoading(true);
     const clean = email.trim().toLowerCase();
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
@@ -20,92 +49,217 @@ export default function LoginScreen({ onLogin, onOpenRegister }) {
       const data = await res.json();
       if (!res.ok || !data.ok) {
         setError(data.error || 'Invalid email or password');
+        setLoading(false);
         return;
       }
       localStorage.setItem('winkit_jwt', data.token || '');
       onLogin(data.user);
     } catch (_) {
       setError(`Cannot reach backend_api on ${API_BASE}`);
+      setLoading(false);
     }
   };
 
   const quickFill = (role) => {
     setError('');
-    if (role === 'super_admin') {
-      setEmail('admin@winkit.app');
-      setPassword('Winkit@2026');
-    } else if (role === 'food_partner') {
-      setEmail('biryani@winkit.app');
-      setPassword('Partner@2026');
-    } else if (role === 'blinkit_partner') {
-      setEmail('mart@winkit.app');
-      setPassword('Partner@2026');
-    } else {
-      setEmail('print@winkit.app');
-      setPassword('Partner@2026');
-    }
+    const pair = roleCredentials[role] || roleCredentials.super_admin;
+    setEmail(pair[0]);
+    setPassword(pair[1]);
   };
 
+  const roles = [
+    { id: 'food_partner', label: 'Food', email: 'biryani@winkit.app', icon: UtensilsCrossed, color: '#ea580c', bg: '#fff7ed' },
+    { id: 'blinkit_partner', label: 'Mart', email: 'mart@winkit.app', icon: Store, color: '#15803d', bg: '#f0fdf4' },
+    { id: 'print_partner', label: 'Print', email: 'print@winkit.app', icon: Printer, color: '#1d4ed8', bg: '#eff6ff' },
+  ];
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #311022 100%)', padding: 20 }}>
-      <div className="card" style={{ width: 470, maxWidth: '100%', padding: 30, borderRadius: 22, boxShadow: '0 24px 60px rgba(0,0,0,0.4)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-          <img src="/winkit_logo.png" alt="Winkit" style={{ height: 42 }} />
-          <span className="pill pill-red">PARTNER & ADMIN</span>
+    <div className="auth-shell">
+      <div className="auth-topbar">
+        <div className="lp-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <button
+            type="button"
+            onClick={onBackToLanding}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <img src="/nims_icon.png" alt="NIMS University" style={{ height: 34, width: 34, objectFit: 'contain', background: '#fff', borderRadius: 8, padding: 2 }} />
+            <div>
+              <div style={{ fontWeight: 900, fontSize: 15, color: '#fff', lineHeight: 1.1 }}>NIMS Winkit</div>
+              <div style={{ fontSize: 10.5, fontWeight: 700, color: '#FDE047' }}>A Unit of ABCONE INTERNATIONAL PRIVATE LIMITED</div>
+            </div>
+          </button>
+          {onBackToLanding && (
+            <button type="button" className="auth-ghost-btn" onClick={onBackToLanding}>
+              <ArrowLeft size={14} /> Back to Home
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="lp-container auth-grid">
+        {/* Left Showcase Panel */}
+        <div className="auth-side-panel">
+          <div className="lp-unit-pill" style={{ marginBottom: 14 }}>
+            <Sparkles size={14} color="#FDE047" />
+            <span>NIMS Campus &amp; Jaipur Command Portal</span>
+          </div>
+          <h1 style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.14, color: '#fff', marginBottom: 12 }}>
+            One Unified Portal for Partners &amp; Operations.
+          </h1>
+          <p style={{ color: '#cbd5e1', fontSize: 14.5, lineHeight: 1.65, marginBottom: 22 }}>
+            Manage live Mart inventory, Restaurant KOT orders, Print Hub files, and delivery fleet dispatch in real time.
+          </p>
+
+          <div style={{ display: 'grid', gap: 10 }}>
+            {[
+              'Real-time WebSocket order alerts with instant sound',
+              'Dynamic Festival Theme Studio & Bento customization',
+              'Razorpay UPI + COD QR verification & settlements',
+              'Turn-by-turn Google Maps fleet tracking',
+            ].map((item) => (
+              <div key={item} className="auth-feature-row">
+                <CheckCircle2 size={16} color="#4ade80" />
+                <span>{item}</span>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.12)', fontSize: 12, color: '#94a3b8' }}>
+            Operated by <strong style={{ color: '#fff' }}>ABCONE INTERNATIONAL PRIVATE LIMITED</strong>
+          </div>
         </div>
 
-        <h1 style={{ fontSize: 23, fontWeight: 900, marginBottom: 6 }}>Sign in to Winkit</h1>
-        <p style={{ fontSize: 13, color: '#6b7280', marginBottom: 16 }}>
-          Separate dashboards for <strong>Super Admin</strong>, <strong>Food Restaurant (Zomato)</strong>, and <strong>Mart & Print (Blinkit)</strong>.
-        </p>
+        {/* Right Sign-In Card */}
+        <div className="auth-card">
+          {!adminMode ? (
+            <div className="auth-switcher">
+              <button type="button" className="auth-switch-tab active">
+                <Lock size={14} /> Partner Sign In
+              </button>
+              <button type="button" className="auth-switch-tab" onClick={onOpenRegister}>
+                <UserPlus size={14} /> Register Partner
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 14 }} className="pill pill-red">
+              <ShieldCheck size={14} /> SUPER ADMIN RESTRICTED PORTAL (/admin)
+            </div>
+          )}
 
-        {/* 4 Separate Role Quick-Select Pills */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 18 }}>
-          <button type="button" className="btn" onClick={() => quickFill('super_admin')} style={{ fontSize: 11, padding: '8px 4px', background: email === 'admin@winkit.app' ? '#fef2f2' : '#fff', borderColor: email === 'admin@winkit.app' ? '#e23744' : '#e5e7eb' }}>
-            <ShieldCheck size={13} color="#e23744" /> Admin
-          </button>
-          <button type="button" className="btn" onClick={() => quickFill('food_partner')} style={{ fontSize: 11, padding: '8px 4px', background: email === 'biryani@winkit.app' ? '#fff1f2' : '#fff', borderColor: email === 'biryani@winkit.app' ? '#e23744' : '#e5e7eb' }}>
-            <UtensilsCrossed size={13} color="#e23744" /> Food
-          </button>
-          <button type="button" className="btn" onClick={() => quickFill('blinkit_partner')} style={{ fontSize: 11, padding: '8px 4px', background: email === 'mart@winkit.app' ? '#f0fdf4' : '#fff', borderColor: email === 'mart@winkit.app' ? '#15803d' : '#e5e7eb' }}>
-            <Store size={13} color="#15803d" /> Mart
-          </button>
-          <button type="button" className="btn" onClick={() => quickFill('print_partner')} style={{ fontSize: 11, padding: '8px 4px', background: email === 'print@winkit.app' ? '#eff6ff' : '#fff', borderColor: email === 'print@winkit.app' ? '#1d4ed8' : '#e5e7eb' }}>
-            <Printer size={13} color="#1d4ed8" /> Print
-          </button>
-        </div>
-
-        {error && (
-          <div style={{ background: '#fee2e2', color: '#b91c1c', padding: 10, borderRadius: 10, fontSize: 12.5, fontWeight: 700, marginBottom: 14 }}>
-            {error}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+            <img src="/nims_icon.png" alt="NIMS" style={{ height: 36, width: 36, objectFit: 'contain' }} />
+            <div>
+              <h2 style={{ fontSize: 20, fontWeight: 900, lineHeight: 1.1 }}>
+                {adminMode ? 'Super Admin Sign In' : 'Partner Sign In'}
+              </h2>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#b91c1c', marginTop: 2 }}>
+                Unit of ABCONE INTERNATIONAL PRIVATE LIMITED
+              </div>
+            </div>
           </div>
-        )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Email ID</label>
-            <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          {!adminMode && (
+            <>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', marginBottom: 7, letterSpacing: 0.4 }}>
+                SELECT PARTNER VERTICAL
+              </div>
+              <div className="auth-role-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                {roles.map((r) => {
+                  const Icon = r.icon;
+                  const active = email.trim().toLowerCase() === r.email;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      className={`auth-role-btn ${active ? 'active' : ''}`}
+                      onClick={() => quickFill(r.id)}
+                      style={{
+                        background: active ? r.bg : '#f8fafc',
+                        borderColor: active ? r.color : '#e2e8f0',
+                        color: active ? r.color : '#334155',
+                      }}
+                    >
+                      <Icon size={15} color={r.color} />
+                      <span>{r.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {error && (
+            <div style={{ background: '#fee2e2', color: '#b91c1c', padding: 10, borderRadius: 10, fontSize: 12.5, fontWeight: 700, marginBottom: 14 }}>
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 13 }}>
+            <div>
+              <label className="auth-label">Email ID</label>
+              <div className="auth-input-wrap">
+                <Mail size={15} className="auth-input-icon" />
+                <input
+                  className="input auth-input-padded"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+            <div>
+              <label className="auth-label">Password</label>
+              <div className="auth-input-wrap">
+                <Lock size={15} className="auth-input-icon" />
+                <input
+                  className="input auth-input-padded"
+                  type={showPass ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  style={{ paddingRight: 40 }}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  className="auth-eye-btn"
+                  aria-label="Toggle password"
+                >
+                  {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            <button type="submit" disabled={loading} className="btn btn-primary" style={{ padding: '12px 16px', fontSize: 14, justifyContent: 'center', marginTop: 2 }}>
+              <Lock size={15} /> {loading ? 'Signing in...' : 'Sign In to Dashboard'} {!loading && <ArrowRight size={15} />}
+            </button>
+          </form>
+
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0', display: 'grid', gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => setShowDemo((v) => !v)}
+              style={{ border: 'none', background: 'transparent', color: '#475569', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            >
+              <KeyRound size={13} /> {showDemo ? 'Hide Quick Demo Credentials' : 'Show Quick Demo Credentials'}
+            </button>
+
+            {showDemo && (
+              <div style={{ padding: 12, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 12, fontSize: 11.5, color: '#475569', lineHeight: 1.6 }}>
+                {adminMode ? (
+                  <>
+                    <strong>Super Admin:</strong> <code>admin@winkit.app</code> / <code>Winkit@2026</code>
+                  </>
+                ) : (
+                  <>
+                    <strong>Food Resto:</strong> <code>biryani@winkit.app</code> / <code>Partner@2026</code><br />
+                    <strong>Mart Seller:</strong> <code>mart@winkit.app</code> / <code>Partner@2026</code><br />
+                    <strong>Print Hub:</strong> <code>print@winkit.app</code> / <code>Partner@2026</code>
+                  </>
+                )}
+              </div>
+            )}
           </div>
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 700, display: 'block', marginBottom: 4 }}>Password</label>
-            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </div>
-          <button type="submit" className="btn btn-primary" style={{ padding: '12px 16px', fontSize: 14, marginTop: 4 }}>
-            <Lock size={15} /> Sign In <ArrowRight size={15} />
-          </button>
-        </form>
-
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid #e5e7eb', textAlign: 'center' }}>
-          <button type="button" className="btn btn-green" style={{ width: '100%' }} onClick={onOpenRegister}>
-            <UserPlus size={15} /> New Partner? Register Restaurant / Mart / Print Hub
-          </button>
-        </div>
-
-        <div style={{ marginTop: 14, padding: 10, background: '#f8fafc', borderRadius: 10, fontSize: 11, color: '#475569', lineHeight: 1.55 }}>
-          <strong>Super Admin:</strong> <code>admin@winkit.app</code> / <code>Winkit@2026</code><br />
-          <strong>Food Resto:</strong> <code>biryani@winkit.app</code> / <code>Partner@2026</code><br />
-          <strong>Mart Seller:</strong> <code>mart@winkit.app</code> / <code>Partner@2026</code><br />
-          <strong>Print Hub:</strong> <code>print@winkit.app</code> / <code>Partner@2026</code>
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import {
   Rocket, UploadCloud, Smartphone, CheckCircle2, Bell, TrendingUp, CalendarDays, LogOut
 } from 'lucide-react';
 import LoginScreen from './components/LoginScreen';
+import LandingPage from './components/LandingPage';
 import PartnerRegisterPage from './components/PartnerRegisterPage';
 import FoodPartnerDashboard from './components/FoodPartnerDashboard';
 import BlinkitSellerDashboard from './components/BlinkitSellerDashboard';
@@ -45,7 +46,38 @@ export default function App() {
       return null;
     }
   });
-  const [showRegister, setShowRegister] = useState(false);
+  const isAdminPath = () => window.location.pathname.startsWith('/admin');
+  const getViewFromHash = () => {
+    if (isAdminPath()) return 'admin_login';
+    const h = window.location.hash.replace('#', '');
+    if (h === 'login' || h === 'register') return h;
+    return 'landing';
+  };
+  const [authView, setAuthView] = useState(getViewFromHash);
+  const [loginRoleHint, setLoginRoleHint] = useState('food_partner');
+
+  const navigateAuth = (view) => {
+    if (view === 'landing' && isAdminPath()) {
+      window.history.pushState({ view: 'landing' }, '', '/#home');
+      setAuthView('landing');
+      return;
+    }
+    const targetHash = view === 'landing' ? '#home' : `#${view}`;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState({ view }, '', targetHash);
+    }
+    setAuthView(view);
+  };
+
+  useEffect(() => {
+    const onPopOrHash = () => setAuthView(getViewFromHash());
+    window.addEventListener('popstate', onPopOrHash);
+    window.addEventListener('hashchange', onPopOrHash);
+    return () => {
+      window.removeEventListener('popstate', onPopOrHash);
+      window.removeEventListener('hashchange', onPopOrHash);
+    };
+  }, []);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenu, setMobileMenu] = useState(false);
   const [toast, setToast] = useState('');
@@ -394,27 +426,61 @@ export default function App() {
   const handleLogin = (u) => {
     localStorage.setItem('winkit_portal_user', JSON.stringify(u));
     setAuthUser(u);
-    setShowRegister(false);
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    setAuthView('landing');
   };
 
   const handleLogout = () => {
+    const wasAdmin = authUser?.role === 'super_admin';
     localStorage.removeItem('winkit_portal_user');
     setAuthUser(null);
+    if (wasAdmin) {
+      window.history.replaceState(null, '', '/admin');
+      setAuthView('admin_login');
+    } else {
+      navigateAuth('landing');
+    }
   };
 
   if (!authUser) {
-    if (showRegister) {
+    if (authView === 'admin_login' || isAdminPath()) {
+      return (
+        <LoginScreen
+          adminMode
+          initialRole="super_admin"
+          onLogin={handleLogin}
+          onBackToLanding={() => navigateAuth('landing')}
+        />
+      );
+    }
+    if (authView === 'register') {
       return (
         <PartnerRegisterPage
-          onBackToLogin={() => setShowRegister(false)}
+          onBackToLogin={() => navigateAuth('login')}
+          onBackToLanding={() => navigateAuth('landing')}
           onRegistered={handleLogin}
         />
       );
     }
+    if (authView === 'login') {
+      return (
+        <LoginScreen
+          initialRole={loginRoleHint}
+          onLogin={handleLogin}
+          onOpenRegister={() => navigateAuth('register')}
+          onBackToLanding={() => navigateAuth('landing')}
+        />
+      );
+    }
     return (
-      <LoginScreen
-        onLogin={handleLogin}
-        onOpenRegister={() => setShowRegister(true)}
+      <LandingPage
+        onOpenLogin={(role) => {
+          if (role) setLoginRoleHint(role);
+          navigateAuth('login');
+        }}
+        onOpenRegister={() => navigateAuth('register')}
       />
     );
   }
