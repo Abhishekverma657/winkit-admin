@@ -413,6 +413,15 @@ export default function LandingPage({ onOpenLogin, onOpenRegister }) {
             </div>
           </div>
           <div style={{ fontSize: 12, color: '#94A3B8', textAlign: 'right' }}>
+            <div style={{ display: 'flex', gap: 14, justifyContent: 'flex-end', flexWrap: 'wrap', marginBottom: 4 }}>
+              <a href="/privacypolicy" style={{ color: '#cbd5e1', textDecoration: 'none', fontWeight: 700 }}>
+                Privacy Policy
+              </a>
+              <span>•</span>
+              <a href="/useraccountdelete" style={{ color: '#fca5a5', textDecoration: 'none', fontWeight: 700 }}>
+                Delete Account
+              </a>
+            </div>
             <div>NIMS University Rajasthan, Jaipur • 24/7 Dispatch</div>
             <div>© {new Date().getFullYear()} ABCONE INTERNATIONAL PRIVATE LIMITED. All rights reserved.</div>
           </div>

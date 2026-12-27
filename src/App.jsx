@@ -7,6 +7,8 @@ import {
 import LoginScreen from './components/LoginScreen';
 import LandingPage from './components/LandingPage';
 import PartnerRegisterPage from './components/PartnerRegisterPage';
+import PrivacyPolicyPage from './components/PrivacyPolicyPage';
+import UserAccountDeletePage from './components/UserAccountDeletePage';
 import FoodPartnerDashboard from './components/FoodPartnerDashboard';
 import BlinkitSellerDashboard from './components/BlinkitSellerDashboard';
 import PrintPartnerDashboard from './components/PrintPartnerDashboard';
@@ -47,7 +49,15 @@ export default function App() {
     }
   });
   const isAdminPath = () => window.location.pathname.startsWith('/admin');
+  const getPublicLegalPath = () => {
+    const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+    if (p === '/privacypolicy') return 'privacy_policy';
+    if (p === '/useraccountdelete') return 'user_account_delete';
+    return null;
+  };
   const getViewFromHash = () => {
+    const legal = getPublicLegalPath();
+    if (legal) return legal;
     if (isAdminPath()) return 'admin_login';
     const h = window.location.hash.replace('#', '');
     if (h === 'login' || h === 'register') return h;
@@ -57,7 +67,19 @@ export default function App() {
   const [loginRoleHint, setLoginRoleHint] = useState('food_partner');
 
   const navigateAuth = (view) => {
-    if (view === 'landing' && isAdminPath()) {
+    if (view === 'privacy_policy') {
+      window.history.pushState({ view }, '', '/privacypolicy');
+      setAuthView('privacy_policy');
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (view === 'user_account_delete') {
+      window.history.pushState({ view }, '', '/useraccountdelete');
+      setAuthView('user_account_delete');
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (view === 'landing' && (isAdminPath() || getPublicLegalPath())) {
       window.history.pushState({ view: 'landing' }, '', '/#home');
       setAuthView('landing');
       return;
@@ -443,6 +465,24 @@ export default function App() {
       navigateAuth('landing');
     }
   };
+
+  if (authView === 'privacy_policy' || getPublicLegalPath() === 'privacy_policy') {
+    return (
+      <PrivacyPolicyPage
+        onBackToHome={() => navigateAuth('landing')}
+        onOpenDeleteAccount={() => navigateAuth('user_account_delete')}
+      />
+    );
+  }
+
+  if (authView === 'user_account_delete' || getPublicLegalPath() === 'user_account_delete') {
+    return (
+      <UserAccountDeletePage
+        onBackToHome={() => navigateAuth('landing')}
+        onOpenPrivacyPolicy={() => navigateAuth('privacy_policy')}
+      />
+    );
+  }
 
   if (!authUser) {
     if (authView === 'admin_login' || isAdminPath()) {
