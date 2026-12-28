@@ -79,19 +79,27 @@ export default function LoginScreen({ onLogin, onOpenRegister, onBackToLanding, 
         <div className="lp-container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <button
             type="button"
-            onClick={onBackToLanding}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
+            onClick={adminMode ? undefined : onBackToLanding}
+            style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'transparent', border: 'none', cursor: adminMode ? 'default' : 'pointer', textAlign: 'left' }}
           >
-            <img src="/nims_icon.png" alt="NIMS University" style={{ height: 34, width: 34, objectFit: 'contain', background: '#fff', borderRadius: 8, padding: 2 }} />
+            <img src="/winkit_logo_horizontal.png" alt="Winkit" style={{ height: 34, width: 'auto', objectFit: 'contain', background: '#fff', borderRadius: 9, padding: '4px 10px' }} />
             <div>
-              <div style={{ fontWeight: 900, fontSize: 15, color: '#fff', lineHeight: 1.1 }}>NIMS Winkit</div>
+              <div style={{ fontWeight: 900, fontSize: 15, color: '#fff', lineHeight: 1.1 }}>
+                {adminMode ? 'Winkit Command Center' : 'Winkit Partner Portal'}
+              </div>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: '#FDE047' }}>A Unit of ABCONE INTERNATIONAL PRIVATE LIMITED</div>
             </div>
           </button>
-          {onBackToLanding && (
-            <button type="button" className="auth-ghost-btn" onClick={onBackToLanding}>
-              <ArrowLeft size={14} /> Back to Home
-            </button>
+          {adminMode ? (
+            <div className="auth-ghost-btn" style={{ cursor: 'default', borderColor: 'rgba(248,113,113,0.4)', color: '#fecaca', background: 'rgba(220,38,38,0.16)' }}>
+              <ShieldCheck size={14} /> Restricted Admin Access
+            </div>
+          ) : (
+            onBackToLanding && (
+              <button type="button" className="auth-ghost-btn" onClick={onBackToLanding}>
+                <ArrowLeft size={14} /> Back to Home
+              </button>
+            )
           )}
         </div>
       </div>
@@ -101,22 +109,34 @@ export default function LoginScreen({ onLogin, onOpenRegister, onBackToLanding, 
         <div className="auth-side-panel">
           <div className="lp-unit-pill" style={{ marginBottom: 14 }}>
             <Sparkles size={14} color="#FDE047" />
-            <span>NIMS Campus &amp; Jaipur Command Portal</span>
+            <span>{adminMode ? 'Executive Operations & Command Portal' : 'NIMS Campus & Jaipur Command Portal'}</span>
           </div>
           <h1 style={{ fontSize: 34, fontWeight: 900, lineHeight: 1.14, color: '#fff', marginBottom: 12 }}>
-            One Unified Portal for Partners &amp; Operations.
+            {adminMode
+              ? 'Winkit Command Center — Full Platform Control.'
+              : 'One Unified Portal for Partners & Operations.'}
           </h1>
           <p style={{ color: '#cbd5e1', fontSize: 14.5, lineHeight: 1.65, marginBottom: 22 }}>
-            Manage live Mart inventory, Restaurant KOT orders, Print Hub files, and delivery fleet dispatch in real time.
+            {adminMode
+              ? 'Monitor live Mart, Food & Print orders, configure Festival Themes, manage rider fleet & verify partner settlements in real time.'
+              : 'Manage live Mart inventory, Restaurant KOT orders, Print Hub files, and delivery fleet dispatch in real time.'}
           </p>
 
           <div style={{ display: 'grid', gap: 10 }}>
-            {[
-              'Real-time WebSocket order alerts with instant sound',
-              'Dynamic Festival Theme Studio & Bento customization',
-              'Razorpay UPI + COD QR verification & settlements',
-              'Turn-by-turn Google Maps fleet tracking',
-            ].map((item) => (
+            {(adminMode
+              ? [
+                  'Live Order Dispatch & Fleet GPS Telemetry',
+                  'Dynamic Festival Theme Studio & Storefront Control',
+                  'Partner Settlements, Payouts & GST Ledger',
+                  'Role-Based Access & Instant WebSocket Alerts',
+                ]
+              : [
+                  'Real-time WebSocket order alerts with instant sound',
+                  'Dynamic Festival Theme Studio & Bento customization',
+                  'UPI QR / Intent + COD QR verification & settlements',
+                  'Turn-by-turn Google Maps fleet tracking',
+                ]
+            ).map((item) => (
               <div key={item} className="auth-feature-row">
                 <CheckCircle2 size={16} color="#4ade80" />
                 <span>{item}</span>
@@ -147,7 +167,7 @@ export default function LoginScreen({ onLogin, onOpenRegister, onBackToLanding, 
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <img src="/nims_icon.png" alt="NIMS" style={{ height: 36, width: 36, objectFit: 'contain' }} />
+            <img src="/winkit_bag_loader.png" alt="Winkit" style={{ height: 38, width: 38, objectFit: 'contain', background: '#fef2f2', borderRadius: 10, padding: 4 }} />
             <div>
               <h2 style={{ fontSize: 20, fontWeight: 900, lineHeight: 1.1 }}>
                 {adminMode ? 'Super Admin Sign In' : 'Partner Sign In'}
@@ -231,7 +251,7 @@ export default function LoginScreen({ onLogin, onOpenRegister, onBackToLanding, 
               </div>
             </div>
             <button type="submit" disabled={loading} className="btn btn-primary" style={{ padding: '12px 16px', fontSize: 14, justifyContent: 'center', marginTop: 2 }}>
-              <Lock size={15} /> {loading ? 'Signing in...' : 'Sign In to Dashboard'} {!loading && <ArrowRight size={15} />}
+              <Lock size={15} /> {loading ? 'Signing in...' : (adminMode ? 'Sign In to Command Center' : 'Sign In to Dashboard')} {!loading && <ArrowRight size={15} />}
             </button>
           </form>
 

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import LoginScreen from './components/LoginScreen';
 import LandingPage from './components/LandingPage';
+import CustomerStorefront from './components/CustomerStorefront';
 import PartnerRegisterPage from './components/PartnerRegisterPage';
 import PrivacyPolicyPage from './components/PrivacyPolicyPage';
 import UserAccountDeletePage from './components/UserAccountDeletePage';
@@ -22,7 +23,7 @@ import {
   unlockAlertsAndNotifications,
 } from './utils/realtimeOrders';
 import {
-  FESTIVALS_2027, buildBentoForFestival, REVENUE_CHART, INITIAL_ORDERS, INITIAL_STORES,
+  FESTIVALS_2027, buildBentoForFestival, DEFAULT_VERTICAL_BENTOS, REVENUE_CHART, INITIAL_ORDERS, INITIAL_STORES,
   INITIAL_RIDERS, INITIAL_CATALOG, INITIAL_COUPONS, INITIAL_TICKETS
 } from './data/mockData';
 
@@ -49,6 +50,7 @@ export default function App() {
     }
   });
   const isAdminPath = () => window.location.pathname.startsWith('/admin');
+  const isPartnerPath = () => window.location.pathname.startsWith('/partner');
   const getPublicLegalPath = () => {
     const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
     if (p === '/privacypolicy') return 'privacy_policy';
@@ -61,7 +63,8 @@ export default function App() {
     if (isAdminPath()) return 'admin_login';
     const h = window.location.hash.replace('#', '');
     if (h === 'login' || h === 'register') return h;
-    return 'landing';
+    if (isPartnerPath() || h === 'partner') return 'login';
+    return 'storefront';
   };
   const [authView, setAuthView] = useState(getViewFromHash);
   const [loginRoleHint, setLoginRoleHint] = useState('food_partner');
@@ -79,14 +82,25 @@ export default function App() {
       window.scrollTo(0, 0);
       return;
     }
-    if (view === 'landing' && (isAdminPath() || getPublicLegalPath())) {
-      window.history.pushState({ view: 'landing' }, '', '/#home');
+    if (view === 'storefront') {
+      window.history.pushState({ view: 'storefront' }, '', '/');
+      setAuthView('storefront');
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (view === 'admin_login') {
+      window.history.pushState({ view: 'admin_login' }, '', '/admin');
+      setAuthView('admin_login');
+      return;
+    }
+    if (view === 'landing') {
+      window.history.pushState({ view: 'landing' }, '', '/partner#home');
       setAuthView('landing');
       return;
     }
-    const targetHash = view === 'landing' ? '#home' : `#${view}`;
-    if (window.location.hash !== targetHash) {
-      window.history.pushState({ view }, '', targetHash);
+    const targetHash = `#${view}`;
+    if (window.location.hash !== targetHash || !isPartnerPath()) {
+      window.history.pushState({ view }, '', `/partner${targetHash}`);
     }
     setAuthView(view);
   };
@@ -130,17 +144,32 @@ export default function App() {
   const [showCustomFest, setShowCustomFest] = useState(false);
   const [newFest, setNewFest] = useState({ name: '', emoji: '🎉', date: '2027-06-15', gradStart: '#7C3AED', gradEnd: '#EC4899', cta: '#6D28D9', bannerTitle: 'FLASH FESTIVAL', bannerSub: 'Up to 50% OFF' });
 
+  const [studioSectionTab, setStudioSectionTab] = useState('mart'); // 'mart' | 'food' | 'browse' | 'print'
   const [selectedBentoSlot, setSelectedBentoSlot] = useState('left');
   const [newSubTab, setNewSubTab] = useState({ emoji: '🪔', label: '', target: 'mart' });
-  const [festiveBento, setFestiveBento] = useState(() =>
-    buildBentoForFestival(FESTIVALS_2027.find((f) => f.id === 'holi_2027') || FESTIVALS_2027[0]),
-  );
+  const [verticalBentos, setVerticalBentos] = useState(() => ({
+    mart: buildBentoForFestival(FESTIVALS_2027.find((f) => f.id === 'holi_2027') || FESTIVALS_2027[0]),
+    food: DEFAULT_VERTICAL_BENTOS.food,
+    browse: DEFAULT_VERTICAL_BENTOS.browse,
+    print: DEFAULT_VERTICAL_BENTOS.print,
+  }));
+  const festiveBento = verticalBentos[studioSectionTab] || verticalBentos.mart;
+  const setFestiveBento = (updater) => {
+    setVerticalBentos((prev) => {
+      const cur = prev[studioSectionTab] || prev.mart;
+      const next = typeof updater === 'function' ? updater(cur) : updater;
+      return { ...prev, [studioSectionTab]: next };
+    });
+  };
 
   const handleSelectFestival = (festId, customFestObj = null) => {
     setSelectedFestId(festId);
     const targetFest = customFestObj || festivals.find((f) => f.id === festId);
     if (targetFest) {
-      setFestiveBento((prev) => buildBentoForFestival(targetFest, prev));
+      setVerticalBentos((prev) => ({
+        ...prev,
+        mart: buildBentoForFestival(targetFest, prev.mart),
+      }));
     }
   };
 
@@ -242,7 +271,10 @@ export default function App() {
         mediaUrl: activeFest.mediaUrl || '',
         bg_gradient: [activeFest.gradStart, activeFest.gradEnd],
       },
-      festive_home: festiveBento,
+      festive_home: verticalBentos.mart,
+      festive_food: verticalBentos.food,
+      festive_browse: verticalBentos.browse,
+      festive_print: verticalBentos.print,
     };
     try {
       await Promise.all([
@@ -462,14 +494,14 @@ export default function App() {
       window.history.replaceState(null, '', '/admin');
       setAuthView('admin_login');
     } else {
-      navigateAuth('landing');
+      navigateAuth('storefront');
     }
   };
 
   if (authView === 'privacy_policy' || getPublicLegalPath() === 'privacy_policy') {
     return (
       <PrivacyPolicyPage
-        onBackToHome={() => navigateAuth('landing')}
+        onBackToHome={() => navigateAuth('storefront')}
         onOpenDeleteAccount={() => navigateAuth('user_account_delete')}
       />
     );
@@ -478,7 +510,7 @@ export default function App() {
   if (authView === 'user_account_delete' || getPublicLegalPath() === 'user_account_delete') {
     return (
       <UserAccountDeletePage
-        onBackToHome={() => navigateAuth('landing')}
+        onBackToHome={() => navigateAuth('storefront')}
         onOpenPrivacyPolicy={() => navigateAuth('privacy_policy')}
       />
     );
@@ -491,7 +523,6 @@ export default function App() {
           adminMode
           initialRole="super_admin"
           onLogin={handleLogin}
-          onBackToLanding={() => navigateAuth('landing')}
         />
       );
     }
@@ -499,28 +530,25 @@ export default function App() {
       return (
         <PartnerRegisterPage
           onBackToLogin={() => navigateAuth('login')}
-          onBackToLanding={() => navigateAuth('landing')}
+          onBackToLanding={() => navigateAuth('storefront')}
           onRegistered={handleLogin}
         />
       );
     }
-    if (authView === 'login') {
+    if (authView === 'login' || isPartnerPath()) {
       return (
         <LoginScreen
           initialRole={loginRoleHint}
           onLogin={handleLogin}
           onOpenRegister={() => navigateAuth('register')}
-          onBackToLanding={() => navigateAuth('landing')}
+          onBackToLanding={() => navigateAuth('storefront')}
         />
       );
     }
     return (
-      <LandingPage
-        onOpenLogin={(role) => {
-          if (role) setLoginRoleHint(role);
-          navigateAuth('login');
-        }}
-        onOpenRegister={() => navigateAuth('register')}
+      <CustomerStorefront
+        onOpenPartnerPortal={() => navigateAuth('login')}
+        onPartnerLogin={handleLogin}
       />
     );
   }
@@ -624,6 +652,32 @@ export default function App() {
                 <button className={`btn ${studioApp === 'delivery' ? 'btn-green' : ''}`} onClick={() => setStudioApp('delivery')}>
                   <Bike size={16} /> Delivery Boy App
                 </button>
+                {studioApp === 'customer' && (
+                  <div style={{ display: 'flex', gap: 4, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
+                    {[
+                      { id: 'mart', label: 'Mart' },
+                      { id: 'food', label: 'Food' },
+                      { id: 'browse', label: 'Browse' },
+                      { id: 'print', label: 'Print' },
+                    ].map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setStudioSectionTab(t.id)}
+                        className="btn"
+                        style={{
+                          padding: '5px 10px',
+                          fontSize: 12,
+                          background: studioSectionTab === t.id ? '#0f172a' : 'transparent',
+                          color: studioSectionTab === t.id ? '#fff' : '#475569',
+                          borderColor: 'transparent',
+                        }}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, padding: '0 8px' }}>
                   <input type="checkbox" checked={syncBoth} onChange={(e) => setSyncBoth(e.target.checked)} />
                   Sync theme to Both Apps

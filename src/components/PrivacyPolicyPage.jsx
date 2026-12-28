@@ -12,7 +12,7 @@ export default function PrivacyPolicyPage({ onBackToHome, onOpenDeleteAccount })
             onClick={onBackToHome}
             style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}
           >
-            <img src="/nims_icon.png" alt="Winkit" style={{ height: 36, width: 36, objectFit: 'contain', background: '#fff', borderRadius: 8, padding: 3 }} />
+            <img src="/winkit_bag_loader.png" alt="Winkit" style={{ height: 36, width: 36, objectFit: 'contain', background: '#fff', borderRadius: 8, padding: 3 }} />
             <div>
               <div style={{ fontWeight: 900, fontSize: 16, color: '#fff', lineHeight: 1.1 }}>Winkit</div>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: '#FDE047' }}>A Unit of ABCONE INTERNATIONAL PRIVATE LIMITED</div>
