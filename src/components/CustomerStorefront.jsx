@@ -132,6 +132,16 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
   const [showUpiModal, setShowUpiModal] = useState(false);
   const [upiRefInput, setUpiRefInput] = useState('');
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [userCoords, setUserCoords] = useState(() => {
+    try {
+      const saved = localStorage.getItem('winkit_web_coords');
+      return saved ? JSON.parse(saved) : { lat: 26.8950, lng: 75.8150 };
+    } catch (_) {
+      return { lat: 26.8950, lng: 75.8150 };
+    }
+  });
+  const [martEtaText, setMartEtaText] = useState('8 mins');
+  const [printEtaText, setPrintEtaText] = useState('15 mins');
   const [toastMsg, setToastMsg] = useState('');
   const [cartToastItem, setCartToastItem] = useState('');
   const cartToastTimerRef = React.useRef(null);
@@ -166,11 +176,17 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
           }
         } catch (_) {}
         setAddress(resolved);
-        localStorage.setItem('winkit_customer_addr', resolved);
-        localStorage.setItem('winkit_customer_loc_granted', '1');
+        const nextCoords = { lat: latitude, lng: longitude };
+        setUserCoords(nextCoords);
+        try {
+          localStorage.setItem('winkit_customer_addr', resolved);
+          localStorage.setItem('winkit_customer_loc_granted', '1');
+          localStorage.setItem('winkit_web_coords', JSON.stringify(nextCoords));
+        } catch (_) {}
         setLocationReady(true);
         setShowAddrModal(false);
         setDetectingLoc(false);
+        loadDynamicEta(latitude, longitude);
         showToast('Delivery location updated!');
       },
       () => {
@@ -202,19 +218,35 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
     } catch (_) {}
   }, [cart]);
 
+  const loadDynamicEta = async (lat = userCoords.lat, lng = userCoords.lng) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/eta?lat=${lat}&lng=${lng}`);
+      const data = await res.json();
+      if (data.ok) {
+        if (data.martEtaText) setMartEtaText(data.martEtaText);
+        if (data.printEtaText) setPrintEtaText(data.printEtaText);
+        if (Array.isArray(data.stores) && data.stores.length > 0) {
+          setStores(data.stores);
+        }
+      }
+    } catch (_) {}
+  };
+
   const loadAllData = async () => {
     try {
-      const [catRes, stRes, sduiRes, ordRes] = await Promise.all([
+      const [catRes, stRes, sduiRes, ordRes, etaRes] = await Promise.all([
         fetch(`${API_BASE}/api/v1/catalog`),
-        fetch(`${API_BASE}/api/v1/stores`),
+        fetch(`${API_BASE}/api/v1/stores?lat=${userCoords.lat}&lng=${userCoords.lng}`),
         fetch(`${API_BASE}/api/v1/sdui`),
         fetch(`${API_BASE}/api/v1/orders`),
+        fetch(`${API_BASE}/api/v1/eta?lat=${userCoords.lat}&lng=${userCoords.lng}`),
       ]);
-      const [catData, stData, sduiData, ordData] = await Promise.all([
+      const [catData, stData, sduiData, ordData, etaData] = await Promise.all([
         catRes.json(),
         stRes.json(),
         sduiRes.json(),
         ordRes.json(),
+        etaRes.json(),
       ]);
       if (catData.ok) setCatalog(catData.items || []);
       if (stData.ok) setStores(stData.stores || []);
@@ -225,6 +257,10 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
         } catch (_) {}
       }
       if (ordData.ok) setOrders(ordData.orders || []);
+      if (etaData?.ok) {
+        if (etaData.martEtaText) setMartEtaText(etaData.martEtaText);
+        if (etaData.printEtaText) setPrintEtaText(etaData.printEtaText);
+      }
     } catch (_) {
     } finally {
       setLoading(false);
@@ -542,8 +578,8 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
           customerName: customer.name || customer.phone || 'Customer',
           customerPhone: customer.phone || '',
           dropAddress: address,
-          dropLat: 26.8950,
-          dropLng: 75.8150,
+          dropLat: userCoords.lat,
+          dropLng: userCoords.lng,
           itemsSummary,
           items: cartList.map((c) => ({ id: c.id, title: c.title, quantity: c.quantity })),
           total: grandTotal,
@@ -615,7 +651,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
       <div key={id} className="cw-prod-card" onClick={() => setSelectedProduct(p)}>
         <div className="cw-prod-img-wrap">
           {disc > 0 && <span className="cw-disc-badge">{disc}% OFF</span>}
-          <span className="cw-eta-chip">⚡ 8 MINS</span>
+          <span className="cw-eta-chip">⚡ {martEtaText.toUpperCase()}</span>
           <img
             src={p.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80'}
             alt={p.name}
@@ -770,7 +806,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
               <button type="button" className="cw-loc-btn cw-loc-themed" onClick={() => setShowLocMenu((v) => !v)}>
                 <MapPin size={16} color="#FDE047" style={{ flexShrink: 0 }} />
                 <div style={{ textAlign: 'left', minWidth: 0, flex: 1 }}>
-                  <div className="cw-loc-eta" style={{ color: '#ffffff' }}>Delivery in 8 mins</div>
+                  <div className="cw-loc-eta" style={{ color: '#ffffff' }}>Delivery in {martEtaText}</div>
                   <div className="cw-loc-addr" style={{ color: 'rgba(255,255,255,0.85)' }}>{address}</div>
                 </div>
                 <ChevronDown size={14} color="rgba(255,255,255,0.9)" style={{ flexShrink: 0 }} />
@@ -1251,7 +1287,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
                     alt={cat}
                   />
                   <div className="cw-browse-title">{cat}</div>
-                  <div className="cw-browse-sub">{items.length} products • 8 mins</div>
+                  <div className="cw-browse-sub">{items.length} products • {martEtaText}</div>
                 </div>
               ))}
             </div>
@@ -1434,7 +1470,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
                     return (
                       <div key={id} className="cw-prod-card">
                         <div className="cw-prod-img-wrap">
-                          <span className="cw-eta-chip">🖨️ 15 MINS</span>
+                          <span className="cw-eta-chip">🖨️ {printEtaText.toUpperCase()}</span>
                           <img src={p.imageUrl} alt={p.name} loading="lazy" />
                         </div>
                         <div className="cw-prod-body">
@@ -1714,7 +1750,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
               <div>
                 <h3 style={{ margin: 0, fontSize: 17, fontWeight: 900, color: '#fff' }}>My Cart ({cartCount})</h3>
                 <div style={{ fontSize: 11.5, color: '#e2e8f0', fontWeight: 700, marginTop: 2 }}>
-                  ⚡ Delivery in 8 mins • {address.split(',')[0]}
+                  ⚡ Delivery in {martEtaText} • {address.split(',')[0]}
                 </div>
               </div>
               <button type="button" className="cw-modal-close" onClick={() => setShowCart(false)} aria-label="Close">
