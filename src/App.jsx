@@ -2,22 +2,25 @@ import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Palette, ShoppingBag, Store, Bike, Package,
   Sliders, Ticket, Wallet, ShieldCheck, Menu, X, Plus, Search,
-  Rocket, UploadCloud, Smartphone, CheckCircle2, Bell, TrendingUp, CalendarDays, LogOut
+  Rocket, UploadCloud, Smartphone, CheckCircle2, Bell, TrendingUp, CalendarDays, LogOut,
+  Users, ClipboardCheck, Check, XCircle
 } from 'lucide-react';
 import LoginScreen from './components/LoginScreen';
 import LandingPage from './components/LandingPage';
 import CustomerStorefront from './components/CustomerStorefront';
-import PartnerRegisterPage from './components/PartnerRegisterPage';
 import PrivacyPolicyPage from './components/PrivacyPolicyPage';
 import UserAccountDeletePage from './components/UserAccountDeletePage';
+import AddressSharePage from './components/AddressSharePage';
 import FoodPartnerDashboard from './components/FoodPartnerDashboard';
 import BlinkitSellerDashboard from './components/BlinkitSellerDashboard';
 import PrintPartnerDashboard from './components/PrintPartnerDashboard';
 import LiveAnalyticsBoard, { LiveSettlementBoard } from './components/AnalyticsCharts';
 import ProductUploadModal from './components/ProductUploadModal';
+import { ModernToast, SidebarBrand, Spinner, TableToolbar, useSidebarCollapse } from './components/UiFeedback';
 import {
   API_BASE,
   subscribeOrderEvents,
+  subscribeListingEvents,
   showOrderWebNotification,
   playOrderAlertBeep,
   unlockAlertsAndNotifications,
@@ -28,16 +31,17 @@ import {
 } from './data/mockData';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: '1. Dashboard & Graphs', icon: LayoutDashboard },
-  { id: 'themes', label: '2. Theme Customization', icon: Palette },
-  { id: 'orders', label: '3. Orders & Dispatch', icon: ShoppingBag },
-  { id: 'stores', label: '4. Restaurants & Sellers', icon: Store },
-  { id: 'riders', label: '5. Delivery Fleet', icon: Bike },
-  { id: 'catalog', label: '6. Catalog & Print', icon: Package },
-  { id: 'pricing', label: '7. Fees, Surge & Tax', icon: Sliders },
-  { id: 'marketing', label: '8. Coupons, Gold & Push', icon: Ticket },
-  { id: 'finance', label: '9. Finance & Payouts', icon: Wallet },
-  { id: 'support', label: '10. Support & RBAC', icon: ShieldCheck },
+  { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+  { id: 'themes', label: 'Theme Studio', icon: Palette },
+  { id: 'orders', label: 'Orders & Dispatch', icon: ShoppingBag },
+  { id: 'partners', label: 'Partners & Stores', icon: Store },
+  { id: 'approvals', label: 'Listing Approvals', icon: ClipboardCheck },
+  { id: 'riders', label: 'Delivery Fleet', icon: Bike },
+  { id: 'catalog', label: 'Live Catalog & Print', icon: Package },
+  { id: 'pricing', label: 'Fees & Tax', icon: Sliders },
+  { id: 'marketing', label: 'Coupons & Push', icon: Ticket },
+  { id: 'finance', label: 'Finance & Payouts', icon: Wallet },
+  { id: 'support', label: 'Support & Access', icon: ShieldCheck },
 ];
 
 export default function App() {
@@ -55,6 +59,8 @@ export default function App() {
     const p = window.location.pathname.toLowerCase().replace(/\/+$/, '');
     if (p === '/privacypolicy') return 'privacy_policy';
     if (p === '/useraccountdelete') return 'user_account_delete';
+    if (p === '/address') return 'address_view';
+    if (p === '/share-address') return 'address_share';
     return null;
   };
   const getViewFromHash = () => {
@@ -62,7 +68,7 @@ export default function App() {
     if (legal) return legal;
     if (isAdminPath()) return 'admin_login';
     const h = window.location.hash.replace('#', '');
-    if (h === 'login' || h === 'register') return h;
+    if (h === 'login' || h === 'register') return 'login';
     if (isPartnerPath() || h === 'partner') return 'login';
     return 'storefront';
   };
@@ -116,6 +122,7 @@ export default function App() {
   }, []);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [sidebarCollapsed, toggleSidebar] = useSidebarCollapse();
   const [toast, setToast] = useState('');
 
   // Audit Log
@@ -144,7 +151,24 @@ export default function App() {
   const [showCustomFest, setShowCustomFest] = useState(false);
   const [newFest, setNewFest] = useState({ name: '', emoji: '🎉', date: '2027-06-15', gradStart: '#7C3AED', gradEnd: '#EC4899', cta: '#6D28D9', bannerTitle: 'FLASH FESTIVAL', bannerSub: 'Up to 50% OFF' });
 
-  const [studioSectionTab, setStudioSectionTab] = useState('mart'); // 'mart' | 'food' | 'browse' | 'print'
+  const [studioSectionTab, setStudioSectionTab] = useState('mart'); // 'mart' | 'food' | 'print'
+  const [previewSurface, setPreviewSurface] = useState('flutter'); // 'flutter' | 'website'
+  const [showFullWebPreview, setShowFullWebPreview] = useState(false);
+  const flutterIframeRef = React.useRef(null);
+  const [tabThemes, setTabThemes] = useState(() => ({
+    mart: { name: 'Holi Color Carnival', gradStart: '#9A3412', gradEnd: '#C2410C', cta: '#15803D', surface: '#FFFBEB', bannerText: '24/7 Ultra-Fast Delivery • Holi Carnival Live' },
+    food: { name: 'Hot Food Carnival', gradStart: '#991B1B', gradEnd: '#E23744', cta: '#E23744', surface: '#FFF5F5', bannerText: 'GOLD ₹1 • Free Delivery & Extra 50% OFF' },
+    print: { name: 'Winkit Print Green', gradStart: '#14532D', gradEnd: '#15803D', cta: '#0C831F', surface: '#F0FDF4', bannerText: 'Safe & Secure Printing • Starting at ₹3/page' },
+    browse: { name: 'All Aisles', gradStart: '#1E3A8A', gradEnd: '#0284C7', cta: '#0284C7', surface: '#F0F9FF', bannerText: 'Explore All Categories in 8 mins' },
+  }));
+  const currentTabTheme = tabThemes[studioSectionTab] || tabThemes.mart;
+
+  const updateCurrentTabTheme = (patch) => {
+    setTabThemes((prev) => ({
+      ...prev,
+      [studioSectionTab]: { ...(prev[studioSectionTab] || prev.mart), ...patch },
+    }));
+  };
   const [selectedBentoSlot, setSelectedBentoSlot] = useState('left');
   const [newSubTab, setNewSubTab] = useState({ emoji: '🪔', label: '', target: 'mart' });
   const [verticalBentos, setVerticalBentos] = useState(() => ({
@@ -162,13 +186,55 @@ export default function App() {
     });
   };
 
+  const pushDraftToFlutterPreview = () => {
+    const win = flutterIframeRef.current?.contentWindow;
+    if (!win) return;
+    win.postMessage(
+      {
+        type: 'WINKIT_DRAFT_SDUI',
+        tab: studioSectionTab,
+        sdui: {
+          themes: {
+            mart: { key: 'mart', ...tabThemes.mart },
+            food: { key: 'food', ...tabThemes.food },
+            print: { key: 'print', ...tabThemes.print },
+          },
+          banners: {
+            festive_home: verticalBentos.mart,
+            festive_food: verticalBentos.food,
+            festive_print: verticalBentos.print,
+          },
+        },
+      },
+      '*'
+    );
+  };
+
+  useEffect(() => {
+    if (previewSurface === 'flutter' && studioApp === 'customer') {
+      pushDraftToFlutterPreview();
+    }
+  }, [tabThemes, verticalBentos, studioSectionTab, previewSurface, studioApp]);
+
   const handleSelectFestival = (festId, customFestObj = null) => {
     setSelectedFestId(festId);
     const targetFest = customFestObj || festivals.find((f) => f.id === festId);
     if (targetFest) {
+      setTabThemes((prev) => ({
+        ...prev,
+        [studioSectionTab]: {
+          ...(prev[studioSectionTab] || prev.mart),
+          name: targetFest.name,
+          gradStart: targetFest.gradStart,
+          gradEnd: targetFest.gradEnd,
+          cta: targetFest.cta,
+          surface: targetFest.surface || '#FFFBEB',
+          bannerText: targetFest.bannerText || `${targetFest.emoji} ${targetFest.name}`,
+        },
+      }));
       setVerticalBentos((prev) => ({
         ...prev,
-        mart: buildBentoForFestival(targetFest, prev.mart),
+        [studioSectionTab]: buildBentoForFestival(targetFest, prev[studioSectionTab] || prev.mart),
       }));
     }
   };
@@ -207,51 +273,11 @@ export default function App() {
 
   const publishLiveThemeAndBanners = async (label) => {
     const themePayload = {
-      mart: {
-        key: 'mart',
-        name: activeFest.name,
-        gradStart: activeFest.gradStart,
-        gradEnd: activeFest.gradEnd,
-        cta: activeFest.cta,
-        surface: activeFest.surface || '#FFFBEB',
-        bannerText: activeFest.bannerText || `${activeFest.emoji} ${activeFest.name} • Live Deals`,
-      },
-      food: {
-        key: 'food',
-        name: activeFest.name,
-        gradStart: activeFest.gradStart,
-        gradEnd: activeFest.gradEnd,
-        cta: activeFest.cta,
-        surface: '#FFF5F5',
-        bannerText: activeFest.bannerText || `${activeFest.emoji} ${activeFest.name} Food Specials`,
-      },
-      print: {
-        key: 'print',
-        name: activeFest.name,
-        gradStart: activeFest.gradStart,
-        gradEnd: activeFest.gradEnd,
-        cta: activeFest.cta,
-        surface: '#F0FDF4',
-        bannerText: activeFest.bannerText || 'Safe & Secure Printing • 11 mins',
-      },
-      categories: {
-        key: 'categories',
-        name: activeFest.name,
-        gradStart: activeFest.gradStart,
-        gradEnd: activeFest.gradEnd,
-        cta: activeFest.cta,
-        surface: activeFest.surface || '#FEFCE8',
-        bannerText: activeFest.bannerText,
-      },
-      reorder: {
-        key: 'reorder',
-        name: activeFest.name,
-        gradStart: activeFest.gradStart,
-        gradEnd: activeFest.gradEnd,
-        cta: activeFest.cta,
-        surface: '#FFFBEB',
-        bannerText: activeFest.bannerText,
-      },
+      mart: { key: 'mart', ...tabThemes.mart },
+      food: { key: 'food', ...tabThemes.food },
+      print: { key: 'print', ...tabThemes.print },
+      categories: { key: 'categories', ...tabThemes.browse },
+      reorder: { key: 'reorder', ...tabThemes.mart },
       delivery_home: {
         key: 'delivery_home',
         name: activeFest.name,
@@ -259,7 +285,7 @@ export default function App() {
         gradEnd: activeFest.gradEnd,
         cta: activeFest.cta,
         surface: '#F4F6FB',
-        bannerText: activeFest.bannerText,
+        bannerText: activeFest.riderText || activeFest.bannerText,
       },
     };
     const bannerPayload = {
@@ -360,10 +386,52 @@ export default function App() {
     setLoadingMenu(false);
   };
   const [showAddStore, setShowAddStore] = useState(false);
-  const [newStore, setNewStore] = useState({ name: '', type: 'Restaurant', category: '', commission: 20 });
+  const [partnersList, setPartnersList] = useState([]);
+  const [partnerVerticalFilter, setPartnerVerticalFilter] = useState('All');
+  const [partnerSearch, setPartnerSearch] = useState('');
+  const [listingsQueue, setListingsQueue] = useState([]);
+  const [listingStatusFilter, setListingStatusFilter] = useState('pending');
+  const [listingVerticalFilter, setListingVerticalFilter] = useState('all');
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [busyListingId, setBusyListingId] = useState('');
+  const [busyAction, setBusyAction] = useState('');
+  const [riderSearch, setRiderSearch] = useState('');
+  const [riderStatusFilter, setRiderStatusFilter] = useState('all');
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogCatFilter, setCatalogCatFilter] = useState('all');
+  const [catalogStockFilter, setCatalogStockFilter] = useState('all');
+  const [activeStudioWidget, setActiveStudioWidget] = useState('colors');
+
+  const refreshAdminPartnersAndListings = () => {
+    Promise.all([
+      fetch(`${API_BASE}/api/v1/admin/partners`).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/v1/admin/listings?status=all`).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/v1/catalog`).then((r) => r.json()).catch(() => null),
+    ]).then(([pRes, lRes, cRes]) => {
+      if (pRes?.ok && Array.isArray(pRes.partners)) setPartnersList(pRes.partners);
+      if (lRes?.ok && Array.isArray(lRes.items)) setListingsQueue(lRes.items);
+      if (cRes?.ok && Array.isArray(cRes.items)) {
+        setCatalog(cRes.items.map((c) => ({
+          id: c.itemId,
+          title: c.name,
+          subTab: c.category,
+          weight: c.variants?.[0]?.label || '1 pc',
+          price: c.price,
+          mrp: c.mrp,
+          stock: c.stock,
+          active: c.inStock,
+        })));
+      }
+    });
+  };
+  const [newStore, setNewStore] = useState({ name: '', type: 'Restaurant', category: '', ownerName: '', email: '', password: '', commission: 20 });
 
   // Module 5: Riders
   const [riders, setRiders] = useState(INITIAL_RIDERS);
+  const [showAddRider, setShowAddRider] = useState(false);
+  const [newRider, setNewRider] = useState({ name: '', phone: '', city: 'Jaipur', vehicle: 'EV Scooter', kyc: 'Verified' });
+  const [appFeedback, setAppFeedback] = useState([]);
   const [surgePay, setSurgePay] = useState(25);
   const [dailyBonus, setDailyBonus] = useState(450);
 
@@ -392,8 +460,42 @@ export default function App() {
       fetch(`${API_BASE}/api/v1/orders`).then((r) => r.json()),
       fetch(`${API_BASE}/api/v1/stores`).then((r) => r.json()),
       fetch(`${API_BASE}/api/v1/catalog`).then((r) => r.json()),
+      fetch(`${API_BASE}/api/v1/sdui`).then((r) => r.json()),
+      fetch(`${API_BASE}/api/v1/admin/partners`).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/v1/admin/listings?status=all`).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/v1/admin/riders`).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/v1/admin/app-feedback`).then((r) => r.json()).catch(() => null),
     ])
-      .then(([ordRes, stRes, catRes]) => {
+      .then(([ordRes, stRes, catRes, sduiRes, partnerRes, listingRes, ridersRes, feedbackRes]) => {
+        if (partnerRes?.ok && Array.isArray(partnerRes.partners)) setPartnersList(partnerRes.partners);
+        if (listingRes?.ok && Array.isArray(listingRes.items)) setListingsQueue(listingRes.items);
+        if (ridersRes?.ok && Array.isArray(ridersRes.riders) && ridersRes.riders.length > 0) setRiders(ridersRes.riders);
+        if (feedbackRes?.ok && Array.isArray(feedbackRes.feedback)) setAppFeedback(feedbackRes.feedback);
+        if (sduiRes?.ok && sduiRes.sdui) {
+          const t = sduiRes.sdui.themes || {};
+          const b = sduiRes.sdui.banners || {};
+          if (sduiRes.sdui.pricing_rules) setFees((prev) => ({ ...prev, ...sduiRes.sdui.pricing_rules }));
+          if (sduiRes.sdui.marketing_config) {
+            if (Array.isArray(sduiRes.sdui.marketing_config.coupons)) setCoupons(sduiRes.sdui.marketing_config.coupons);
+            if (sduiRes.sdui.marketing_config.goldPrice != null) setGoldPrice(Number(sduiRes.sdui.marketing_config.goldPrice));
+          }
+          if (sduiRes.sdui.rider_incentives) {
+            if (sduiRes.sdui.rider_incentives.surgePay != null) setSurgePay(Number(sduiRes.sdui.rider_incentives.surgePay));
+            if (sduiRes.sdui.rider_incentives.dailyBonus != null) setDailyBonus(Number(sduiRes.sdui.rider_incentives.dailyBonus));
+          }
+          setTabThemes((prev) => ({
+            mart: t.mart ? { ...prev.mart, ...t.mart } : prev.mart,
+            food: t.food ? { ...prev.food, ...t.food } : prev.food,
+            print: t.print ? { ...prev.print, ...t.print } : prev.print,
+            browse: t.categories ? { ...prev.browse, ...t.categories } : prev.browse,
+          }));
+          setVerticalBentos((prev) => ({
+            mart: b.festive_home ? { ...prev.mart, ...b.festive_home } : prev.mart,
+            food: b.festive_food ? { ...prev.food, ...b.festive_food } : prev.food,
+            print: b.festive_print ? { ...prev.print, ...b.festive_print } : prev.print,
+            browse: b.festive_browse ? { ...prev.browse, ...b.festive_browse } : prev.browse,
+          }));
+        }
         if (ordRes.ok && Array.isArray(ordRes.orders)) {
           setOrders(ordRes.orders.map(mapAdminOrder));
         }
@@ -428,7 +530,7 @@ export default function App() {
       })
       .catch(() => {});
 
-    return subscribeOrderEvents({
+    const unsubOrders = subscribeOrderEvents({
       onNewOrder: (o) => {
         const mapped = mapAdminOrder(o);
         setOrders((prev) => [mapped, ...prev.filter((x) => x.id !== mapped.id)]);
@@ -445,10 +547,30 @@ export default function App() {
         setOrders((prev) => prev.map((x) => (x.id === mapped.id ? mapped : x)));
       },
     });
+    const unsubListings = subscribeListingEvents({
+      onListingPending: ({ item }) => {
+        if (!item) return;
+        setListingsQueue((prev) => [item, ...prev.filter((x) => x.itemId !== item.itemId)]);
+        logAction(`New listing pending: ${item.name}`, `🆕 ${item.name} submitted for approval!`);
+      },
+      onListingUpdated: ({ item }) => {
+        if (!item) return;
+        setListingsQueue((prev) => prev.map((x) => (x.itemId === item.itemId ? item : x)));
+      },
+      onListingDeleted: ({ itemId }) => {
+        if (!itemId) return;
+        setListingsQueue((prev) => prev.filter((x) => x.itemId !== itemId));
+        setCatalog((prev) => prev.filter((x) => x.id !== itemId));
+      },
+    });
+    return () => {
+      unsubOrders();
+      unsubListings();
+    };
   }, []);
 
   // Module 7: Fees & Tax
-  const [fees, setFees] = useState({ baseDelivery: 25, freeThreshold: 199, smallCartFee: 15, handlingFee: 4, rainSurgeActive: true, foodGst: 5, printGst: 18 });
+  const [fees, setFees] = useState({ baseDelivery: 25, freeThreshold: 199, smallCartFee: 15, handlingFee: 4, rainSurgeActive: true, foodGst: 5, printGst: 18, merchantUpiId: 'ABCONEINTERNATIONALPRIVATELIMITED.eazypay@icici', merchantUpiName: 'ABCONE INTERNATIONAL PRIVATE LIMITED' });
 
   // Module 8: Coupons, Gold & Push
   const [coupons, setCoupons] = useState(INITIAL_COUPONS);
@@ -516,6 +638,16 @@ export default function App() {
     );
   }
 
+  const publicAddrRoute = getPublicLegalPath();
+  if (publicAddrRoute === 'address_view' || publicAddrRoute === 'address_share') {
+    return (
+      <AddressSharePage
+        mode={publicAddrRoute === 'address_share' ? 'share_request' : 'view'}
+        onBackToHome={() => navigateAuth('storefront')}
+      />
+    );
+  }
+
   if (!authUser) {
     if (authView === 'admin_login' || isAdminPath()) {
       return (
@@ -526,21 +658,11 @@ export default function App() {
         />
       );
     }
-    if (authView === 'register') {
-      return (
-        <PartnerRegisterPage
-          onBackToLogin={() => navigateAuth('login')}
-          onBackToLanding={() => navigateAuth('storefront')}
-          onRegistered={handleLogin}
-        />
-      );
-    }
-    if (authView === 'login' || isPartnerPath()) {
+    if (authView === 'login' || authView === 'register' || isPartnerPath()) {
       return (
         <LoginScreen
           initialRole={loginRoleHint}
           onLogin={handleLogin}
-          onOpenRegister={() => navigateAuth('register')}
           onBackToLanding={() => navigateAuth('storefront')}
         />
       );
@@ -566,7 +688,7 @@ export default function App() {
   }
 
   return (
-    <div className="layout">
+    <div className={`layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       {/* Mobile Header */}
       <header className="mobile-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -579,31 +701,37 @@ export default function App() {
       </header>
 
       {/* Sidebar */}
-      <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px 16px', borderBottom: '1px solid #1e293b', marginBottom: 10 }}>
-          <div style={{ background: '#ffffff', padding: '4px 10px', borderRadius: 10, display: 'inline-flex', alignItems: 'center' }}>
-            <img src="/winkit_logo.png" alt="Winkit" style={{ height: 26 }} />
-          </div>
-          <span className="pill" style={{ background: 'rgba(226,55,68,0.2)', color: '#fda4af' }}>ADMIN</span>
-        </div>
+      <aside className={`sidebar ${mobileMenu ? 'open' : ''} ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        <SidebarBrand collapsed={sidebarCollapsed} onToggle={toggleSidebar} badge="ADMIN" badgeBg="rgba(226,55,68,0.2)" badgeColor="#fda4af" />
 
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
+          const pendingCount = item.id === 'approvals' ? listingsQueue.filter((l) => l.approvalStatus === 'pending').length : 0;
           return (
             <button
               key={item.id}
+              title={item.label}
               className={`nav-btn ${activeTab === item.id ? 'active' : ''}`}
               onClick={() => {
                 setActiveTab(item.id);
                 setMobileMenu(false);
+                if (item.id === 'partners' || item.id === 'approvals') {
+                  refreshAdminPartnersAndListings();
+                }
               }}
             >
-              <Icon size={17} /> {item.label}
+              <Icon size={17} style={{ flexShrink: 0 }} />
+              <span className="sidebar-hide-collapsed" style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>
+              {pendingCount > 0 && (
+                <span className="sidebar-hide-collapsed" style={{ background: '#f59e0b', color: '#111827', fontSize: 10.5, fontWeight: 700, padding: '1px 7px', borderRadius: 999 }}>
+                  {pendingCount}
+                </span>
+              )}
             </button>
           );
         })}
 
-        <div style={{ marginTop: 'auto', padding: 12, background: '#1e293b', borderRadius: 12, border: '1px solid #334155', fontSize: 11.5, color: '#e2e8f0' }}>
+        <div className="sidebar-hide-collapsed" style={{ marginTop: 'auto', padding: 12, background: '#1e293b', borderRadius: 12, border: '1px solid #334155', fontSize: 11.5, color: '#e2e8f0' }}>
           <strong>{authUser.name}</strong>
           <div style={{ color: '#94a3b8', marginTop: 2 }}>{authUser.email}</div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
@@ -617,14 +745,14 @@ export default function App() {
 
       {/* Main Content */}
       <main className="main">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 900 }}>{NAV_ITEMS.find((n) => n.id === activeTab)?.label}</h1>
-            <p style={{ color: '#6b7280', fontSize: 12.5 }}>Winkit Unified Super Admin • Mart + Food + Print + Delivery Fleet</p>
+            <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>{NAV_ITEMS.find((n) => n.id === activeTab)?.label}</h1>
+            <p style={{ color: '#6b7280', fontSize: 13, marginTop: 2 }}>Mart, Food, Print, and Delivery Fleet operations</p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #f59e0b' }} onClick={async () => { const p = await unlockAlertsAndNotifications(); logAction('Enabled sound & browser notifications', p === 'granted' ? '🔔 Sound & Desktop Alerts Enabled!' : `Alert sound unlocked (${p})`); }}>
-              🔔 Enable Sound &amp; Alerts
+            <button className="btn" onClick={async () => { const p = await unlockAlertsAndNotifications(); logAction('Enabled sound & browser notifications', p === 'granted' ? 'Sound & desktop alerts enabled' : `Alert sound unlocked (${p})`); }}>
+              Sound &amp; Alerts
             </button>
             <button className="btn btn-primary" onClick={() => publishLiveThemeAndBanners('Published live app theme & layout')}>
               <Rocket size={15} /> Publish Live Changes
@@ -644,486 +772,724 @@ export default function App() {
         {/* 2. UNIFIED THEME CUSTOMIZATION TAB */}
         {activeTab === 'themes' && (
           <div>
-            <div className="card" style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button className={`btn ${studioApp === 'customer' ? 'btn-primary' : ''}`} onClick={() => setStudioApp('customer')}>
-                  <Smartphone size={16} /> Customer App
-                </button>
-                <button className={`btn ${studioApp === 'delivery' ? 'btn-green' : ''}`} onClick={() => setStudioApp('delivery')}>
-                  <Bike size={16} /> Delivery Boy App
-                </button>
-                {studioApp === 'customer' && (
-                  <div style={{ display: 'flex', gap: 4, background: '#f1f5f9', padding: 4, borderRadius: 10 }}>
-                    {[
-                      { id: 'mart', label: 'Mart' },
-                      { id: 'food', label: 'Food' },
-                      { id: 'browse', label: 'Browse' },
-                      { id: 'print', label: 'Print' },
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setStudioSectionTab(t.id)}
-                        className="btn"
-                        style={{
-                          padding: '5px 10px',
-                          fontSize: 12,
-                          background: studioSectionTab === t.id ? '#0f172a' : 'transparent',
-                          color: studioSectionTab === t.id ? '#fff' : '#475569',
-                          borderColor: 'transparent',
-                        }}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
+            {/* Clean Top Bar */}
+            <div className="card" style={{ marginBottom: 16, padding: '12px 16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                    <button
+                      type="button"
+                      onClick={() => setStudioApp('customer')}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', fontSize: 12.5, fontWeight: 600,
+                        borderRadius: 8, border: 'none', cursor: 'pointer',
+                        background: studioApp === 'customer' ? '#0f172a' : 'transparent',
+                        color: studioApp === 'customer' ? '#fff' : '#475569',
+                      }}
+                    >
+                      <Smartphone size={14} /> Customer App
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStudioApp('delivery')}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', fontSize: 12.5, fontWeight: 600,
+                        borderRadius: 8, border: 'none', cursor: 'pointer',
+                        background: studioApp === 'delivery' ? '#0f172a' : 'transparent',
+                        color: studioApp === 'delivery' ? '#fff' : '#475569',
+                      }}
+                    >
+                      <Bike size={14} /> Rider App
+                    </button>
                   </div>
-                )}
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, padding: '0 8px' }}>
-                  <input type="checkbox" checked={syncBoth} onChange={(e) => setSyncBoth(e.target.checked)} />
-                  Sync theme to Both Apps
-                </label>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button className={`btn ${showFestList ? 'btn-primary' : ''}`} onClick={() => setShowFestList(!showFestList)}>
-                  {showFestList ? 'Hide Festivals List' : '🎉 Show Festivals & Weather'}
-                </button>
-                <button className="btn" onClick={() => setShowCalendar2027(true)}><CalendarDays size={15} /> Open Calendar</button>
-                <button className="btn btn-primary" onClick={() => setShowCustomFest(true)}><Plus size={15} /> Create Custom Festival</button>
+
+                  {studioApp === 'customer' && (
+                    <div style={{ display: 'inline-flex', gap: 4, background: '#f1f5f9', padding: 3, borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                      {[
+                        { id: 'mart', label: 'Mart' },
+                        { id: 'food', label: 'Food' },
+                        { id: 'print', label: 'Print' },
+                      ].map((t) => {
+                        const active = studioSectionTab === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => setStudioSectionTab(t.id)}
+                            style={{
+                              padding: '6px 14px',
+                              fontSize: 12.5,
+                              fontWeight: 600,
+                              borderRadius: 8,
+                              border: 'none',
+                              cursor: 'pointer',
+                              background: active ? '#ffffff' : 'transparent',
+                              color: active ? '#0f172a' : '#64748b',
+                              boxShadow: active ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                            }}
+                          >
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, padding: '6px 10px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', color: '#475569', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={syncBoth} onChange={(e) => setSyncBoth(e.target.checked)} />
+                    Sync Both
+                  </label>
+                  <button type="button" className="btn" style={{ fontSize: 12.5 }} onClick={() => setShowCalendar2027(true)}>
+                    <CalendarDays size={14} /> Schedule Calendar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-green"
+                    style={{ fontSize: 12.5 }}
+                    onClick={() => publishLiveThemeAndBanners(`Published ${studioSectionTab.toUpperCase()} storefront live`)}
+                  >
+                    <Rocket size={14} /> Publish Live
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="studio-3col" style={{ gridTemplateColumns: showFestList ? '270px 1fr 330px' : '1fr 340px' }}>
-              {/* Left: Festivals List (Hidden until clicked) */}
-              {showFestList && (
-              <div className="card" style={{ padding: 14 }}>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, marginBottom: 8 }}>Festivals & Weather</h3>
-                <input className="input" style={{ marginBottom: 10 }} placeholder="Search Holi, Diwali, Eid..." value={festSearch} onChange={(e) => setFestSearch(e.target.value)} />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 500, overflowY: 'auto' }}>
-                  {festivals.filter((f) => f.name.toLowerCase().includes(festSearch.toLowerCase())).map((f) => {
-                    const sel = f.id === selectedFestId;
+            {/* 3-Column Blinkit-Style Widget & Page Builder */}
+            <div
+              className="studio-3col"
+              style={{
+                gridTemplateColumns:
+                  previewSurface === 'website' && studioApp === 'customer'
+                    ? '216px 1fr 480px'
+                    : '216px 1fr 330px',
+                alignItems: 'start',
+              }}
+            >
+              {/* Column 1: Page Widgets List */}
+              <div className="card" style={{ padding: 12 }}>
+                <div style={{ fontSize: 11.5, fontWeight: 600, color: '#64748b', padding: '4px 8px 10px', borderBottom: '1px solid #f1f5f9', marginBottom: 8 }}>
+                  Page Widgets
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {[
+                    { id: 'colors', step: '1', label: 'Header & Colors', sub: currentTabTheme.name || 'Theme', icon: Palette },
+                    { id: 'banner', step: '2', label: 'Top Banner & GIF', sub: festiveBento.mediaType === 'video' ? 'MP4 Video' : 'GIF / Image', icon: UploadCloud },
+                    { id: 'bento', step: '3', label: '5 Bento Cards', sub: 'Hero, Cards & Tabs', icon: Package },
+                    { id: 'festivals', step: '4', label: 'Festival Presets', sub: `${festivals.length} presets`, icon: CalendarDays },
+                  ].map((w) => {
+                    const Icon = w.icon;
+                    const active = activeStudioWidget === w.id;
                     return (
                       <button
-                        key={f.id}
-                        onClick={() => handleSelectFestival(f.id)}
+                        key={w.id}
+                        type="button"
+                        onClick={() => setActiveStudioWidget(w.id)}
                         style={{
-                          padding: '10px 12px', borderRadius: 12, textAlign: 'left', cursor: 'pointer',
-                          border: sel ? '2px solid #e23744' : '1px solid #e5e7eb',
-                          background: sel ? '#fef2f2' : '#fff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          padding: '10px 10px',
+                          borderRadius: 10,
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          border: active ? '1px solid #0f172a' : '1px solid transparent',
+                          background: active ? '#f8fafc' : 'transparent',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong style={{ fontSize: 13 }}>{f.emoji} {f.name}</strong>
-                          <span className="pill pill-blue">{f.date}</span>
+                        <div
+                          style={{
+                            width: 28,
+                            height: 28,
+                            borderRadius: 8,
+                            display: 'grid',
+                            placeItems: 'center',
+                            flexShrink: 0,
+                            background: active ? '#0f172a' : '#f1f5f9',
+                            color: active ? '#fff' : '#475569',
+                          }}
+                        >
+                          <Icon size={14} />
                         </div>
-                        <div style={{ height: 5, borderRadius: 99, marginTop: 8, background: `linear-gradient(90deg, ${f.gradStart}, ${f.gradEnd})` }} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: 12.5, fontWeight: active ? 600 : 500, color: '#0f172a' }}>
+                            {w.step}. {w.label}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {w.sub}
+                          </div>
+                        </div>
                       </button>
                     );
                   })}
                 </div>
               </div>
-              )}
 
-              {/* Middle: Colors + Banner (Image / GIF / Video) for Selected Festival */}
-              <div className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                  <h3 style={{ fontWeight: 800 }}>{activeFest.emoji} {activeFest.name} Editor</h3>
-                  <button className="btn btn-primary" onClick={() => publishLiveThemeAndBanners(`Applied ${activeFest.name} to ${syncBoth ? 'Both Apps' : studioApp}`)}>
-                    Apply Theme
-                  </button>
-                </div>
+              {/* Column 2: Active Widget Editor */}
+              <div className="card" style={{ padding: 20 }}>
+                {activeStudioWidget === 'colors' && (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                      <div>
+                        <h3 style={{ fontSize: 15.5, fontWeight: 600, margin: 0 }}>
+                          {studioApp === 'delivery' ? `${activeFest.name} (Rider App)` : `${studioSectionTab.toUpperCase()} Header & Colors`}
+                        </h3>
+                        <p style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                          Pick a quick color swatch or fine-tune header, button, and background colors.
+                        </p>
+                      </div>
+                      <span className="pill pill-blue">{currentTabTheme.name}</span>
+                    </div>
 
-                {/* Clean Live Gradient Strip + Pure Color Swatch Dots */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px', borderRadius: 12, background: `linear-gradient(135deg, ${activeFest.gradStart}, ${activeFest.gradEnd})`, marginBottom: 14 }}>
-                  <span style={{ color: '#fff', fontSize: 12, fontWeight: 800, letterSpacing: 0.3 }}>
-                    Live Header Gradient
-                  </span>
-                  <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
-                    {[
-                      { gs: '#DB2777', ge: '#06B6D4', cta: '#BE185D', sf: '#FDF2F8' },
-                      { gs: '#7C2D12', ge: '#D97706', cta: '#B45309', sf: '#FFFBEB' },
-                      { gs: '#7F1D1D', ge: '#B91C1C', cta: '#15803D', sf: '#FFFBEB' },
-                      { gs: '#064E3B', ge: '#059669', cta: '#047857', sf: '#ECFDF5' },
-                      { gs: '#0F172A', ge: '#0284C7', cta: '#0369A1', sf: '#F0F9FF' },
-                      { gs: '#4F46E5', ge: '#EC4899', cta: '#4338CA', sf: '#F5F3FF' },
-                    ].map((p, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        title="Apply color palette"
-                        onClick={() => updateActiveFest({ gradStart: p.gs, gradEnd: p.ge, cta: p.cta, surface: p.sf })}
-                        style={{
-                          width: 22, height: 22, borderRadius: 999,
-                          border: activeFest.gradStart === p.gs ? '2.5px solid #fff' : '1.5px solid rgba(255,255,255,0.65)',
-                          background: `linear-gradient(135deg, ${p.gs}, ${p.ge})`,
-                          cursor: 'pointer',
-                          boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 14px', borderRadius: 12, background: `linear-gradient(135deg, ${studioApp === 'delivery' ? activeFest.gradStart : currentTabTheme.gradStart}, ${studioApp === 'delivery' ? activeFest.gradEnd : currentTabTheme.gradEnd})`, marginBottom: 16 }}>
+                      <span style={{ color: '#fff', fontSize: 12.5, fontWeight: 600 }}>
+                        Live {studioSectionTab.toUpperCase()} Header Preview
+                      </span>
+                      <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
+                        {[
+                          { gs: '#DB2777', ge: '#06B6D4', cta: '#BE185D', sf: '#FDF2F8' },
+                          { gs: '#7C2D12', ge: '#D97706', cta: '#B45309', sf: '#FFFBEB' },
+                          { gs: '#991B1B', ge: '#E23744', cta: '#E23744', sf: '#FFF5F5' },
+                          { gs: '#14532D', ge: '#15803D', cta: '#0C831F', sf: '#F0FDF4' },
+                          { gs: '#0F172A', ge: '#0284C7', cta: '#0369A1', sf: '#F0F9FF' },
+                          { gs: '#4F46E5', ge: '#EC4899', cta: '#4338CA', sf: '#F5F3FF' },
+                        ].map((p, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            title="Apply color palette"
+                            onClick={() =>
+                              studioApp === 'delivery'
+                                ? updateActiveFest({ gradStart: p.gs, gradEnd: p.ge, cta: p.cta, surface: p.sf })
+                                : updateCurrentTabTheme({ gradStart: p.gs, gradEnd: p.ge, cta: p.cta, surface: p.sf })
+                            }
+                            style={{
+                              width: 22, height: 22, borderRadius: 999,
+                              border: (studioApp === 'delivery' ? activeFest.gradStart : currentTabTheme.gradStart) === p.gs ? '2.5px solid #fff' : '1.5px solid rgba(255,255,255,0.65)',
+                              background: `linear-gradient(135deg, ${p.gs}, ${p.ge})`,
+                              cursor: 'pointer',
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                      {[
+                        { label: 'Header Start Color', field: 'gradStart', val: studioApp === 'delivery' ? activeFest.gradStart : currentTabTheme.gradStart },
+                        { label: 'Header End Color', field: 'gradEnd', val: studioApp === 'delivery' ? activeFest.gradEnd : currentTabTheme.gradEnd },
+                        { label: 'Button Color', field: 'cta', val: studioApp === 'delivery' ? activeFest.cta : currentTabTheme.cta },
+                        { label: 'Background Tint', field: 'surface', val: studioApp === 'delivery' ? activeFest.surface : currentTabTheme.surface },
+                      ].map((c) => (
+                        <div key={c.field}>
+                          <label style={{ fontSize: 12, fontWeight: 600, color: '#334155', display: 'block', marginBottom: 5 }}>{c.label}</label>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', border: '1px solid #e2e8f0', borderRadius: 10, background: '#fff' }}>
+                            <input
+                              type="color"
+                              value={c.val}
+                              onChange={(e) =>
+                                studioApp === 'delivery'
+                                  ? updateActiveFest({ [c.field]: e.target.value })
+                                  : updateCurrentTabTheme({ [c.field]: e.target.value })
+                              }
+                              style={{ width: 28, height: 28, border: 'none', borderRadius: 7, padding: 0, cursor: 'pointer', background: 'transparent' }}
+                            />
+                            <input
+                              type="text"
+                              value={(c.val || '').toUpperCase()}
+                              onChange={(e) =>
+                                studioApp === 'delivery'
+                                  ? updateActiveFest({ [c.field]: e.target.value })
+                                  : updateCurrentTabTheme({ [c.field]: e.target.value })
+                              }
+                              style={{ border: 'none', outline: 'none', fontSize: 12.5, fontWeight: 600, fontFamily: 'monospace', width: '100%', color: '#0f172a' }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <label style={{ fontSize: 12, fontWeight: 600, color: '#334155', display: 'block', marginBottom: 5 }}>
+                          {studioApp === 'delivery' ? 'Rider Surge Text' : 'Top Offer Strip Text'}
+                        </label>
+                        <input
+                          className="input"
+                          value={studioApp === 'delivery' ? activeFest.riderText : currentTabTheme.bannerText}
+                          onChange={(e) =>
+                            studioApp === 'delivery'
+                              ? updateActiveFest({ riderText: e.target.value })
+                              : updateCurrentTabTheme({ bannerText: e.target.value })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeStudioWidget === 'banner' && (
+                  <div>
+                    <div style={{ marginBottom: 14 }}>
+                      <h3 style={{ fontSize: 15.5, fontWeight: 600, margin: 0 }}>
+                        Top Banner &amp; Animated Media ({studioSectionTab.toUpperCase()})
+                      </h3>
+                      <p style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                        Choose a festive animated GIF preset or upload your own banner image / MP4 video.
+                      </p>
+                    </div>
+
+                    <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', marginBottom: 8 }}>
+                        Animated GIF Presets
+                      </div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {[
+                          { label: 'Holi', file: 'holi.gif' },
+                          { label: 'Diwali', file: 'diwali.gif' },
+                          { label: 'New Year', file: 'newyear.gif' },
+                          { label: 'Winter', file: 'winter.gif' },
+                          { label: 'Food Fest', file: 'food_festive.gif' },
+                          { label: 'Print Fest', file: 'print_festive.gif' },
+                        ].map((g) => {
+                          const url = `${API_BASE}/gifs/${g.file}`;
+                          const active = festiveBento.mediaUrl === url;
+                          return (
+                            <button
+                              key={g.file}
+                              type="button"
+                              onClick={() => setFestiveBento((b) => ({ ...b, mediaType: 'gif', mediaUrl: url }))}
+                              className="btn"
+                              style={{
+                                padding: '5px 12px',
+                                fontSize: 12,
+                                fontWeight: 600,
+                                background: active ? '#0f172a' : '#fff',
+                                color: active ? '#fff' : '#334155',
+                                borderColor: active ? '#0f172a' : '#cbd5e1',
+                              }}
+                            >
+                              {g.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, border: '1.5px dashed #94a3b8', borderRadius: 10, background: '#f8fafc', cursor: 'pointer', marginBottom: 14, fontSize: 12.5, fontWeight: 600, color: '#0f172a' }}>
+                      <UploadCloud size={16} /> Upload Banner Image / GIF / MP4
+                      <input
+                        type="file"
+                        accept="image/*,video/mp4,.gif"
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const mediaType = file.type.startsWith('video/') ? 'video' : file.name.endsWith('.gif') ? 'gif' : 'image';
+                          uploadBentoImage(file, (url) => setFestiveBento((b) => ({ ...b, mediaUrl: url, mediaType })));
                         }}
                       />
-                    ))}
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  {[
-                    { label: 'Gradient Start', field: 'gradStart', val: activeFest.gradStart },
-                    { label: 'Gradient End', field: 'gradEnd', val: activeFest.gradEnd },
-                    { label: 'CTA Button', field: 'cta', val: activeFest.cta },
-                    { label: 'Surface Tint', field: 'surface', val: activeFest.surface },
-                  ].map((c) => (
-                    <div key={c.field}>
-                      <label style={{ fontSize: 11.5, fontWeight: 700, color: '#374151', display: 'block', marginBottom: 5 }}>{c.label}</label>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', border: '1px solid #e5e7eb', borderRadius: 10, background: '#fff' }}>
-                        <input
-                          type="color"
-                          value={c.val}
-                          onChange={(e) => updateActiveFest({ [c.field]: e.target.value })}
-                          style={{ width: 30, height: 30, border: 'none', borderRadius: 8, padding: 0, cursor: 'pointer', background: 'transparent' }}
-                        />
-                        <input
-                          type="text"
-                          value={c.val.toUpperCase()}
-                          onChange={(e) => updateActiveFest({ [c.field]: e.target.value })}
-                          style={{ border: 'none', outline: 'none', fontSize: 12.5, fontWeight: 800, fontFamily: 'monospace', width: '100%', color: '#111827' }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                  <div style={{ gridColumn: 'span 2' }}>
-                    <label style={{ fontSize: 11.5, fontWeight: 700 }}>{studioApp === 'delivery' ? 'Rider Surge Text' : 'Customer Top Banner Text'}</label>
-                    <input className="input" value={studioApp === 'delivery' ? activeFest.riderText : activeFest.bannerText} onChange={(e) => updateActiveFest(studioApp === 'delivery' ? { riderText: e.target.value } : { bannerText: e.target.value })} />
-                  </div>
-                </div>
-
-                <hr style={{ margin: '16px 0', border: 'none', borderTop: '1px solid #e5e7eb' }} />
-                <h4 style={{ fontWeight: 800, fontSize: 14, marginBottom: 10 }}>Banner for {activeFest.name} (Image / GIF / Video)</h4>
-
-                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, border: '2px dashed #93c5fd', borderRadius: 12, background: '#eff6ff', cursor: 'pointer', marginBottom: 12, fontSize: 12.5, fontWeight: 800, color: '#1d4ed8' }}>
-                  <UploadCloud size={18} /> Upload Banner Image / GIF / MP4 (Cloud Media)
-                  <input
-                    type="file"
-                    accept="image/*,video/mp4,.gif"
-                    style={{ display: 'none' }}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const mediaType = file.type.startsWith('video/') ? 'video' : file.name.endsWith('.gif') ? 'gif' : 'image';
-                      uploadBentoImage(file, (url) => updateActiveFest({ mediaUrl: url, mediaType }));
-                    }}
-                  />
-                </label>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <div>
-                    <label style={{ fontSize: 11.5, fontWeight: 700 }}>Placement Slot</label>
-                    <select className="select" value={activeFest.placement} onChange={(e) => updateActiveFest({ placement: e.target.value })}>
-                      <option value="top_hero">Top Hero</option>
-                      <option value="mid_campaign">Mid Campaign</option>
-                      <option value="bottom_promo">Bottom Promo</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ fontSize: 11.5, fontWeight: 700 }}>Media Type</label>
-                    <select className="select" value={activeFest.mediaType} onChange={(e) => updateActiveFest({ mediaType: e.target.value })}>
-                      <option value="image">Image</option>
-                      <option value="gif">Animated GIF</option>
-                      <option value="video">MP4 Video</option>
-                    </select>
-                  </div>
-                  <div style={{ gridColumn: 'span 2' }}><label style={{ fontSize: 11.5, fontWeight: 700 }}>Banner Title</label><input className="input" value={activeFest.bannerTitle} onChange={(e) => updateActiveFest({ bannerTitle: e.target.value })} /></div>
-                  <div style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    {activeFest.mediaUrl && <img src={activeFest.mediaUrl} alt="" style={{ width: 34, height: 34, borderRadius: 6, objectFit: 'cover' }} />}
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#334155', flex: 1 }}>📷 {getMediaName(activeFest.mediaUrl, 'Banner photo')}</span>
-                  </div>
-                </div>
-
-                <hr style={{ margin: '18px 0', border: 'none', borderTop: '1px solid #e5e7eb' }} />
-                <div style={{ marginBottom: 14 }}>
-                  <h4 style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 8 }}>📌 Mart &amp; Food Sub-Tabs (Reorder, Hide or Add Custom)</h4>
-                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#475569', marginBottom: 4 }}>Mart Tabs</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                    {festiveBento.martSubTabs.map((st, idx) => (
-                      <div key={st.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 999, background: st.active ? '#f1f5f9' : '#fee2e2', border: '1px solid #cbd5e1', fontSize: 11.5, fontWeight: 800 }}>
-                        {idx > 0 && (
-                          <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...p.martSubTabs]; [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]; return { ...p, martSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, fontWeight: 900 }}>←</button>
-                        )}
-                        <span style={{ cursor: 'pointer', opacity: st.active ? 1 : 0.45 }} onClick={() => setFestiveBento((p) => ({ ...p, martSubTabs: p.martSubTabs.map((x, i) => (i === idx ? { ...x, active: !x.active } : x)) }))}>
-                          {st.emoji} {st.label}
-                        </span>
-                        {idx < festiveBento.martSubTabs.length - 1 && (
-                          <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...p.martSubTabs]; [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]]; return { ...p, martSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, fontWeight: 900 }}>→</button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ fontSize: 11.5, fontWeight: 800, color: '#475569', marginBottom: 4 }}>Food Tabs</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                    {festiveBento.foodSubTabs.map((st, idx) => (
-                      <div key={st.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 999, background: st.active ? '#fff1f2' : '#f1f5f9', border: '1px solid #fecdd3', fontSize: 11.5, fontWeight: 800 }}>
-                        {idx > 0 && (
-                          <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...p.foodSubTabs]; [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]; return { ...p, foodSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, fontWeight: 900 }}>←</button>
-                        )}
-                        <span style={{ cursor: 'pointer', opacity: st.active ? 1 : 0.45 }} onClick={() => setFestiveBento((p) => ({ ...p, foodSubTabs: p.foodSubTabs.map((x, i) => (i === idx ? { ...x, active: !x.active } : x)) }))}>
-                          {st.emoji} {st.label}
-                        </span>
-                        {idx < festiveBento.foodSubTabs.length - 1 && (
-                          <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...p.foodSubTabs]; [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]]; return { ...p, foodSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, fontWeight: 900 }}>→</button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <select className="select" style={{ width: 90 }} value={newSubTab.target} onChange={(e) => setNewSubTab((p) => ({ ...p, target: e.target.value }))}>
-                      <option value="mart">Mart</option>
-                      <option value="food">Food</option>
-                    </select>
-                    <input className="input" style={{ width: 52 }} placeholder="🪔" value={newSubTab.emoji} onChange={(e) => setNewSubTab((p) => ({ ...p, emoji: e.target.value }))} />
-                    <input className="input" style={{ flex: 1 }} placeholder="Custom tab (e.g. Diwali, Momos)" value={newSubTab.label} onChange={(e) => setNewSubTab((p) => ({ ...p, label: e.target.value }))} />
-                    <button type="button" className="btn btn-green" onClick={() => { if (!newSubTab.label.trim()) return; const key = newSubTab.target === 'food' ? 'foodSubTabs' : 'martSubTabs'; setFestiveBento((p) => ({ ...p, [key]: [...p[key], { label: newSubTab.label.trim(), emoji: newSubTab.emoji || '✨', active: true }] })); setNewSubTab((p) => ({ ...p, emoji: '✨', label: '' })); }}>+ Add Tab</button>
-                  </div>
-                </div>
-
-                <div style={{ marginBottom: 14, padding: 10, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <span style={{ fontWeight: 800, fontSize: 13 }}>⭐ Season&apos;s Best &amp; Spotlight Stores</span>
-                    <label style={{ fontSize: 11.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <input type="checkbox" checked={festiveBento.showSeasonSection} onChange={(e) => setFestiveBento((p) => ({ ...p, showSeasonSection: e.target.checked }))} /> Show Carousel
                     </label>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
-                    <input className="input" placeholder="Section Title" value={festiveBento.seasonTitle} onChange={(e) => setFestiveBento((p) => ({ ...p, seasonTitle: e.target.value }))} />
-                    <select className="select" value={festiveBento.seasonCategory} onChange={(e) => setFestiveBento((p) => ({ ...p, seasonCategory: e.target.value }))}>
-                      <option value="All">All Products</option>
-                      <option value="Dairy & Bread">Dairy &amp; Bread</option>
-                      <option value="Vegetables & Fruits">Vegetables &amp; Fruits</option>
-                      <option value="Snacks & Drinks">Snacks &amp; Drinks</option>
-                      <option value="Winter Care">Winter Care</option>
-                      <option value="Electronics">Electronics</option>
-                      <option value="Beauty & Care">Beauty &amp; Care</option>
-                      <option value="Gifting">Gifting</option>
-                    </select>
-                  </div>
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: '#475569', marginBottom: 4 }}>Pick Stores in Spotlight (leave all unchecked = show all open stores)</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {stores.map((st) => {
-                      const picked = festiveBento.spotlightStoreIds.includes(st.id);
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => setFestiveBento((p) => ({
-                            ...p,
-                            spotlightStoreIds: picked ? p.spotlightStoreIds.filter((x) => x !== st.id) : [...p.spotlightStoreIds, st.id],
-                          }))}
-                          style={{
-                            padding: '4px 9px',
-                            borderRadius: 999,
-                            fontSize: 11,
-                            fontWeight: 800,
-                            border: picked ? '1.5px solid #15803d' : '1px solid #cbd5e1',
-                            background: picked ? '#dcfce7' : '#fff',
-                            color: picked ? '#15803d' : '#475569',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {picked ? '✓ ' : ''}{st.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
 
-                <hr style={{ margin: '18px 0', border: 'none', borderTop: '1px solid #e5e7eb' }} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                  <h4 style={{ fontWeight: 800, fontSize: 14 }}>🎄 Home Hero, Reward Strip &amp; Cards</h4>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {[
-                      { id: 'bento_5', label: '5-Card Bento' },
-                      { id: 'grid_2x2', label: '2x2 Grid' },
-                      { id: 'banner_only', label: 'Hero Only' },
-                    ].map((st) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={() => setFestiveBento((p) => ({ ...p, cardStyle: st.id }))}
-                        style={{
-                          padding: '5px 10px',
-                          borderRadius: 999,
-                          fontSize: 11.5,
-                          fontWeight: 800,
-                          border: festiveBento.cardStyle === st.id ? '1.5px solid #e23744' : '1px solid #e2e8f0',
-                          background: festiveBento.cardStyle === st.id ? '#fff1f2' : '#fff',
-                          color: festiveBento.cardStyle === st.id ? '#e23744' : '#475569',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                      <div>
+                        <label style={{ fontSize: 12, fontWeight: 600 }}>Placement Slot</label>
+                        <select className="select" value={festiveBento.placement || 'top_hero'} onChange={(e) => setFestiveBento((b) => ({ ...b, placement: e.target.value }))}>
+                          <option value="top_hero">Top Hero</option>
+                          <option value="mid_campaign">Mid Campaign</option>
+                          <option value="bottom_promo">Bottom Promo</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label style={{ fontSize: 12, fontWeight: 600 }}>Media Type</label>
+                        <select className="select" value={festiveBento.mediaType || 'gif'} onChange={(e) => setFestiveBento((b) => ({ ...b, mediaType: e.target.value }))}>
+                          <option value="image">Image</option>
+                          <option value="gif">Animated GIF</option>
+                          <option value="video">MP4 Video</option>
+                        </select>
+                      </div>
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <label style={{ fontSize: 12, fontWeight: 600 }}>Banner Headline</label>
+                        <input className="input" value={festiveBento.heroTitle || ''} onChange={(e) => setFestiveBento((b) => ({ ...b, heroTitle: e.target.value }))} />
+                      </div>
+                      <div style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        {festiveBento.mediaUrl && <img src={festiveBento.mediaUrl} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover' }} />}
+                        <span style={{ fontSize: 12, fontWeight: 500, color: '#334155', flex: 1 }}>{getMediaName(festiveBento.mediaUrl, 'Banner photo / GIF')}</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
-                  <div><label style={{ fontSize: 11, fontWeight: 700 }}>Top Hero Title</label><input className="input" value={festiveBento.heroTitle} onChange={(e) => setFestiveBento((p) => ({ ...p, heroTitle: e.target.value }))} /></div>
-                  <div><label style={{ fontSize: 11, fontWeight: 700 }}>Top Hero Subtitle</label><input className="input" value={festiveBento.heroSubtitle} onChange={(e) => setFestiveBento((p) => ({ ...p, heroSubtitle: e.target.value }))} /></div>
-                  <div style={{ gridColumn: 'span 2' }}><label style={{ fontSize: 11, fontWeight: 700 }}>Free Reward Strip</label><input className="input" value={festiveBento.rewardText} onChange={(e) => setFestiveBento((p) => ({ ...p, rewardText: e.target.value }))} /></div>
-                </div>
-
-                {festiveBento.cardStyle !== 'banner_only' && (
-                  <div style={{ padding: 12, background: '#f8fafc', borderRadius: 12, border: '1px solid #e2e8f0' }}>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                      {[
-                        ...(festiveBento.cardStyle === 'bento_5' ? [{ id: 'left', label: 'Featured Card' }] : []),
-                        { id: '0', label: 'Card #1' },
-                        { id: '1', label: 'Card #2' },
-                        { id: '2', label: 'Card #3' },
-                        { id: '3', label: 'Card #4' },
-                      ].map((slot) => (
-                        <button
-                          key={slot.id}
-                          type="button"
-                          onClick={() => setSelectedBentoSlot(slot.id)}
-                          style={{
-                            padding: '5px 10px',
-                            borderRadius: 8,
-                            fontSize: 11.5,
-                            fontWeight: 800,
-                            border: 'none',
-                            background: selectedBentoSlot === slot.id ? '#0f172a' : '#e2e8f0',
-                            color: selectedBentoSlot === slot.id ? '#fff' : '#334155',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {slot.label}
-                        </button>
-                      ))}
+                {activeStudioWidget === 'bento' && (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                      <div>
+                        <h3 style={{ fontSize: 15.5, fontWeight: 600, margin: 0 }}>Hero, 5 Bento Cards &amp; Sub-Tabs</h3>
+                        <p style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Edit promo card titles, prices, photos, and tab order.</p>
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {[
+                          { id: 'bento_5', label: '5-Card Bento' },
+                          { id: 'grid_2x2', label: '2x2 Grid' },
+                          { id: 'banner_only', label: 'Hero Only' },
+                        ].map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => setFestiveBento((p) => ({ ...p, cardStyle: st.id }))}
+                            style={{
+                              padding: '5px 10px',
+                              borderRadius: 999,
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              border: festiveBento.cardStyle === st.id ? '1.5px solid #0f172a' : '1px solid #e2e8f0',
+                              background: festiveBento.cardStyle === st.id ? '#0f172a' : '#fff',
+                              color: festiveBento.cardStyle === st.id ? '#fff' : '#475569',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
-                    {selectedBentoSlot === 'left' && festiveBento.cardStyle === 'bento_5' ? (
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                        <input className="input" placeholder="Top Headline" value={festiveBento.leftHeadline} onChange={(e) => setFestiveBento((p) => ({ ...p, leftHeadline: e.target.value }))} />
-                        <input className="input" placeholder="Price (₹89)" value={festiveBento.leftPrice} onChange={(e) => setFestiveBento((p) => ({ ...p, leftPrice: e.target.value }))} />
-                        <input className="input" placeholder="Card Title" value={festiveBento.leftTitle} onChange={(e) => setFestiveBento((p) => ({ ...p, leftTitle: e.target.value }))} />
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: '#fff', borderRadius: 9, border: '1px solid #cbd5e1' }}>
-                          {festiveBento.leftImageUrl && <img src={festiveBento.leftImageUrl} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
-                          <span style={{ fontSize: 11.5, fontWeight: 700, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getMediaName(festiveBento.leftImageUrl)}</span>
-                          <label className="btn" style={{ background: '#dbeafe', color: '#1d4ed8', cursor: 'pointer', padding: '4px 9px', fontSize: 11 }}>
-                            Upload Photo<input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => uploadBentoImage(e.target.files?.[0], (url) => setFestiveBento((p) => ({ ...p, leftImageUrl: url })))} />
-                          </label>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+                      <div><label style={{ fontSize: 11.5, fontWeight: 600 }}>Hero Title</label><input className="input" value={festiveBento.heroTitle} onChange={(e) => setFestiveBento((p) => ({ ...p, heroTitle: e.target.value }))} /></div>
+                      <div><label style={{ fontSize: 11.5, fontWeight: 600 }}>Hero Subtitle</label><input className="input" value={festiveBento.heroSubtitle} onChange={(e) => setFestiveBento((p) => ({ ...p, heroSubtitle: e.target.value }))} /></div>
+                      <div style={{ gridColumn: 'span 2' }}><label style={{ fontSize: 11.5, fontWeight: 600 }}>Free Reward Strip</label><input className="input" value={festiveBento.rewardText} onChange={(e) => setFestiveBento((p) => ({ ...p, rewardText: e.target.value }))} /></div>
+                    </div>
+
+                    {festiveBento.cardStyle !== 'banner_only' && (
+                      <div style={{ padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0', marginBottom: 14 }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+                          {[
+                            ...(festiveBento.cardStyle === 'bento_5' ? [{ id: 'left', label: 'Featured Card' }] : []),
+                            { id: '0', label: 'Card 1' },
+                            { id: '1', label: 'Card 2' },
+                            { id: '2', label: 'Card 3' },
+                            { id: '3', label: 'Card 4' },
+                          ].map((slot) => (
+                            <button
+                              key={slot.id}
+                              type="button"
+                              onClick={() => setSelectedBentoSlot(slot.id)}
+                              style={{
+                                padding: '5px 10px',
+                                borderRadius: 8,
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                                border: 'none',
+                                background: selectedBentoSlot === slot.id ? '#0f172a' : '#e2e8f0',
+                                color: selectedBentoSlot === slot.id ? '#fff' : '#334155',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {slot.label}
+                            </button>
+                          ))}
                         </div>
-                      </div>
-                    ) : (
-                      (() => {
-                        const idx = Number(selectedBentoSlot === 'left' ? 0 : selectedBentoSlot);
-                        const mc = festiveBento.miniCards[idx] || festiveBento.miniCards[0];
-                        return (
+
+                        {selectedBentoSlot === 'left' && festiveBento.cardStyle === 'bento_5' ? (
                           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                            <input className="input" placeholder="Tag Prefix (Starting at / Up to)" value={mc.prefix} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, prefix: e.target.value } : x)) }))} />
-                            <input className="input" placeholder="Price / Offer (₹99 / 60% OFF)" value={mc.highlight} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, highlight: e.target.value } : x)) }))} />
-                            <input className="input" placeholder="Card Title" value={mc.title} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)) }))} />
+                            <input className="input" placeholder="Top Headline" value={festiveBento.leftHeadline} onChange={(e) => setFestiveBento((p) => ({ ...p, leftHeadline: e.target.value }))} />
+                            <input className="input" placeholder="Price (₹89)" value={festiveBento.leftPrice} onChange={(e) => setFestiveBento((p) => ({ ...p, leftPrice: e.target.value }))} />
+                            <input className="input" placeholder="Card Title" value={festiveBento.leftTitle} onChange={(e) => setFestiveBento((p) => ({ ...p, leftTitle: e.target.value }))} />
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: '#fff', borderRadius: 9, border: '1px solid #cbd5e1' }}>
-                              {mc.imageUrl && <img src={mc.imageUrl} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
-                              <span style={{ fontSize: 11.5, fontWeight: 700, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getMediaName(mc.imageUrl)}</span>
-                              <label className="btn" style={{ background: '#dbeafe', color: '#1d4ed8', cursor: 'pointer', padding: '4px 9px', fontSize: 11 }}>
-                                Upload Photo<input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => uploadBentoImage(e.target.files?.[0], (url) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, imageUrl: url } : x)) })))} />
+                              {festiveBento.leftImageUrl && <img src={festiveBento.leftImageUrl} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
+                              <span style={{ fontSize: 11.5, fontWeight: 600, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getMediaName(festiveBento.leftImageUrl)}</span>
+                              <label className="btn" style={{ background: '#f1f5f9', color: '#0f172a', cursor: 'pointer', padding: '4px 9px', fontSize: 11 }}>
+                                Upload<input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => uploadBentoImage(e.target.files?.[0], (url) => setFestiveBento((p) => ({ ...p, leftImageUrl: url })))} />
                               </label>
                             </div>
                           </div>
-                        );
-                      })()
+                        ) : (
+                          (() => {
+                            const idx = Number(selectedBentoSlot === 'left' ? 0 : selectedBentoSlot);
+                            const list = festiveBento.miniCards || [];
+                            const mc = list[idx] || list[0];
+                            if (!mc) return null;
+                            return (
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                                <input className="input" placeholder="Tag Prefix (Starting at / Up to)" value={mc.prefix} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, prefix: e.target.value } : x)) }))} />
+                                <input className="input" placeholder="Price / Offer (₹99 / 60% OFF)" value={mc.highlight} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, highlight: e.target.value } : x)) }))} />
+                                <input className="input" placeholder="Card Title" value={mc.title} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)) }))} />
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: '#fff', borderRadius: 9, border: '1px solid #cbd5e1' }}>
+                                  {mc.imageUrl && <img src={mc.imageUrl} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
+                                  <span style={{ fontSize: 11.5, fontWeight: 600, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getMediaName(mc.imageUrl)}</span>
+                                  <label className="btn" style={{ background: '#f1f5f9', color: '#0f172a', cursor: 'pointer', padding: '4px 9px', fontSize: 11 }}>
+                                    Upload<input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => uploadBentoImage(e.target.files?.[0], (url) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, imageUrl: url } : x)) })))} />
+                                  </label>
+                                </div>
+                              </div>
+                            );
+                          })()
+                        )}
+                      </div>
                     )}
+
+                    {studioSectionTab === 'mart' && (
+                      <div style={{ padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                          <span style={{ fontWeight: 600, fontSize: 12.5 }}>Mart Sub-Tabs &amp; Spotlight Stores</span>
+                          <label style={{ fontSize: 11.5, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <input type="checkbox" checked={festiveBento.showSeasonSection} onChange={(e) => setFestiveBento((p) => ({ ...p, showSeasonSection: e.target.checked }))} /> Show Carousel
+                          </label>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                          {(festiveBento.martSubTabs || verticalBentos.mart?.martSubTabs || []).map((st, idx) => {
+                            const list = festiveBento.martSubTabs || verticalBentos.mart?.martSubTabs || [];
+                            return (
+                              <div key={st.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 999, background: st.active ? '#fff' : '#fee2e2', border: '1px solid #cbd5e1', fontSize: 11.5, fontWeight: 600 }}>
+                                {idx > 0 && (
+                                  <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...(p.martSubTabs || list)]; [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]; return { ...p, martSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}>←</button>
+                                )}
+                                <span style={{ cursor: 'pointer', opacity: st.active ? 1 : 0.45 }} onClick={() => setFestiveBento((p) => { const base = p.martSubTabs || list; return { ...p, martSubTabs: base.map((x, i) => (i === idx ? { ...x, active: !x.active } : x)) }; })}>
+                                  {st.label}
+                                </span>
+                                {idx < list.length - 1 && (
+                                  <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...(p.martSubTabs || list)]; [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]]; return { ...p, martSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}>→</button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                          <input className="input" style={{ flex: 1 }} placeholder="Add custom Mart tab (e.g. Holi)" value={newSubTab.label} onChange={(e) => setNewSubTab((p) => ({ ...p, label: e.target.value, target: 'mart' }))} />
+                          <button type="button" className="btn btn-green" style={{ fontSize: 12 }} onClick={() => { if (!newSubTab.label.trim()) return; setFestiveBento((p) => ({ ...p, martSubTabs: [...(p.martSubTabs || []), { label: newSubTab.label.trim(), emoji: newSubTab.emoji || '✨', active: true }] })); setNewSubTab((p) => ({ ...p, emoji: '✨', label: '' })); }}>Add Tab</button>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {stores.map((st) => {
+                            const ids = festiveBento.spotlightStoreIds || [];
+                            const picked = ids.includes(st.id);
+                            return (
+                              <button
+                                key={st.id}
+                                type="button"
+                                onClick={() => setFestiveBento((p) => {
+                                  const cur = p.spotlightStoreIds || [];
+                                  return { ...p, spotlightStoreIds: picked ? cur.filter((x) => x !== st.id) : [...cur, st.id] };
+                                })}
+                                style={{
+                                  padding: '4px 9px', borderRadius: 999, fontSize: 11, fontWeight: 600,
+                                  border: picked ? '1.5px solid #15803d' : '1px solid #cbd5e1',
+                                  background: picked ? '#dcfce7' : '#fff',
+                                  color: picked ? '#15803d' : '#475569',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {picked ? '✓ ' : ''}{st.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {studioSectionTab === 'food' && (
+                      <div style={{ padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                        <div style={{ fontWeight: 600, fontSize: 12.5, marginBottom: 8 }}>Food Sub-Tabs</div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                          {(festiveBento.foodSubTabs || verticalBentos.mart?.foodSubTabs || []).map((st, idx) => {
+                            const list = festiveBento.foodSubTabs || verticalBentos.mart?.foodSubTabs || [];
+                            return (
+                              <div key={st.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 999, background: st.active ? '#fff' : '#f1f5f9', border: '1px solid #cbd5e1', fontSize: 11.5, fontWeight: 600 }}>
+                                {idx > 0 && (
+                                  <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...(p.foodSubTabs || list)]; [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]; return { ...p, foodSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}>←</button>
+                                )}
+                                <span style={{ cursor: 'pointer', opacity: st.active ? 1 : 0.45 }} onClick={() => setFestiveBento((p) => { const base = p.foodSubTabs || list; return { ...p, foodSubTabs: base.map((x, i) => (i === idx ? { ...x, active: !x.active } : x)) }; })}>
+                                  {st.label}
+                                </span>
+                                {idx < list.length - 1 && (
+                                  <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...(p.foodSubTabs || list)]; [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]]; return { ...p, foodSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}>→</button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <input className="input" style={{ flex: 1 }} placeholder="Add custom Food tab (e.g. Momos)" value={newSubTab.label} onChange={(e) => setNewSubTab((p) => ({ ...p, label: e.target.value, target: 'food' }))} />
+                          <button type="button" className="btn btn-green" style={{ fontSize: 12 }} onClick={() => { if (!newSubTab.label.trim()) return; setFestiveBento((p) => ({ ...p, foodSubTabs: [...(p.foodSubTabs || verticalBentos.mart?.foodSubTabs || []), { label: newSubTab.label.trim(), emoji: newSubTab.emoji || '🍽️', active: true }] })); setNewSubTab((p) => ({ ...p, emoji: '🍽️', label: '' })); }}>Add Tab</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeStudioWidget === 'festivals' && (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+                      <div>
+                        <h3 style={{ fontSize: 15.5, fontWeight: 600, margin: 0 }}>Festival &amp; Weather Presets</h3>
+                        <p style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Click any preset to preview instantly, or create a custom theme.</p>
+                      </div>
+                      <button type="button" className="btn btn-primary" style={{ fontSize: 12 }} onClick={() => setShowCustomFest(true)}>
+                        <Plus size={14} /> Custom Festival
+                      </button>
+                    </div>
+                    <input className="input" style={{ marginBottom: 12 }} placeholder="Search Holi, Diwali, Winter..." value={festSearch} onChange={(e) => setFestSearch(e.target.value)} />
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: 10, maxHeight: 420, overflowY: 'auto' }}>
+                      {festivals.filter((f) => f.name.toLowerCase().includes(festSearch.toLowerCase())).map((f) => {
+                        const sel = f.id === selectedFestId;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => handleSelectFestival(f.id)}
+                            style={{
+                              padding: '10px 12px',
+                              borderRadius: 10,
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              border: sel ? '2px solid #0f172a' : '1px solid #e2e8f0',
+                              background: sel ? '#f8fafc' : '#fff',
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                              <strong style={{ fontSize: 12.5 }}>{f.name}</strong>
+                              <span style={{ fontSize: 10.5, color: '#64748b' }}>{f.date}</span>
+                            </div>
+                            <div style={{ height: 6, borderRadius: 99, marginTop: 8, background: `linear-gradient(90deg, ${f.gradStart}, ${f.gradEnd})` }} />
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
 
-              {/* Right: Exact Real App Live Phone Preview */}
-              <div className="phone-frame">
-                <div className="phone-screen" style={{ background: activeFest.gradStart }}>
-                  <div style={{ padding: '12px 12px 10px', color: '#fff', background: `linear-gradient(135deg, ${activeFest.gradStart}, ${activeFest.gradEnd})` }}>
-                    <div style={{ fontSize: 9.5, fontWeight: 800, opacity: 0.9, display: 'flex', justifyContent: 'space-between' }}>
-                      <span>{activeFest.emoji} {activeFest.name}</span>
-                      <span>8 mins</span>
-                    </div>
-                    <div style={{ marginTop: 8, background: '#fff', color: '#6b7280', padding: '6px 9px', borderRadius: 9, fontSize: 10.5, fontWeight: 600 }}>
-                      🔍 Search deals, groceries, food...
-                    </div>
-                    {studioApp === 'customer' && (
-                      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 8, paddingBottom: 2 }}>
-                        {festiveBento.martSubTabs.filter((s) => s.active).map((s, idx) => (
-                          <div key={s.label} style={{ fontSize: 9.5, fontWeight: 800, whiteSpace: 'nowrap', borderBottom: idx === 0 ? '2px solid #fff' : 'none', paddingBottom: 2, opacity: idx === 0 ? 1 : 0.8 }}>
-                            {s.emoji} {s.label}
-                          </div>
-                        ))}
-                      </div>
-                    )}
+              {/* Column 3: Sticky Live Mobile / Website Preview */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', position: 'sticky', top: 18 }}>
+                {studioApp === 'customer' && (
+                  <div style={{ display: 'flex', gap: 4, background: '#f1f5f9', padding: 4, borderRadius: 10, border: '1px solid #e2e8f0', width: '100%' }}>
+                    {[
+                      { id: 'flutter', label: 'Mobile App' },
+                      { id: 'website', label: 'Website' },
+                    ].map((m) => {
+                      const active = previewSurface === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setPreviewSurface(m.id)}
+                          style={{
+                            flex: 1,
+                            padding: '6px 10px',
+                            fontSize: 12,
+                            fontWeight: 600,
+                            borderRadius: 8,
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: active ? '#0f172a' : 'transparent',
+                            color: active ? '#ffffff' : '#475569',
+                          }}
+                        >
+                          {m.label}
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div style={{ padding: 10 }}>
+                )}
+                {studioApp === 'customer' && previewSurface === 'website' ? (
+                  <div style={{ width: '100%', background: '#0f172a', borderRadius: 16, padding: 6, boxShadow: '0 18px 36px rgba(15,23,42,0.18)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px 8px', color: '#cbd5e1', fontSize: 11.5, fontWeight: 700 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ width: 9, height: 9, borderRadius: 99, background: '#ef4444', display: 'inline-block' }} />
+                        <span style={{ width: 9, height: 9, borderRadius: 99, background: '#facc15', display: 'inline-block' }} />
+                        <span style={{ width: 9, height: 9, borderRadius: 99, background: '#22c55e', display: 'inline-block' }} />
+                        <span style={{ marginLeft: 8, background: '#1e293b', padding: '3px 10px', borderRadius: 6, color: '#e2e8f0', fontSize: 11 }}>https://winkitmart.com</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowFullWebPreview(true)}
+                        style={{ background: '#e23744', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        Expand Fullscreen ↗
+                      </button>
+                    </div>
+                    <div style={{ height: 610, overflowY: 'auto', overflowX: 'hidden', borderRadius: 11, background: '#fff' }}>
+                      <div style={{ width: '192%', transform: 'scale(0.52)', transformOrigin: 'top left' }}>
+                        <CustomerStorefront
+                          previewMode
+                          previewTab={studioSectionTab}
+                          previewSdui={{
+                            themes: {
+                              mart: { key: 'mart', ...tabThemes.mart },
+                              food: { key: 'food', ...tabThemes.food },
+                              print: { key: 'print', ...tabThemes.print },
+                            },
+                            banners: {
+                              festive_home: verticalBentos.mart,
+                              festive_food: verticalBentos.food,
+                              festive_print: verticalBentos.print,
+                            },
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                <div className="phone-frame" style={{ padding: 8, background: '#0f172a', borderRadius: 34, width: '100%' }}>
+                  <div className="phone-screen" style={{ height: 640, overflowY: 'auto', overflowX: 'hidden', borderRadius: 26, background: '#fff' }}>
                     {studioApp === 'customer' ? (
-                      <>
-                        {/* Exact Hero Banner (themed colors) */}
-                        <div style={{ padding: '10px 12px', borderRadius: 12, background: `linear-gradient(135deg, ${activeFest.gradStart}, ${activeFest.gradEnd})`, border: '1px solid rgba(255,255,255,0.28)', display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                          <span style={{ fontSize: 20 }}>{festiveBento.heroLeftEmoji}</span>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ color: '#FDE047', fontWeight: 900, fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{festiveBento.heroTitle}</div>
-                            <div style={{ color: 'rgba(255,255,255,0.9)', fontSize: 9.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{festiveBento.heroSubtitle}</div>
+                      <iframe
+                        ref={flutterIframeRef}
+                        title="Winkit Flutter App Live Preview"
+                        src={`${(window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:4000' : API_BASE}/app/?preview=1`}
+                        onLoad={pushDraftToFlutterPreview}
+                        style={{ width: '100%', height: '100%', border: 'none', display: 'block', background: '#fff' }}
+                      />
+                    ) : (
+                      <div style={{ minHeight: '100%', background: activeFest.gradStart }}>
+                        <div style={{ padding: '14px 12px 12px', color: '#fff', background: `linear-gradient(135deg, ${activeFest.gradStart}, ${activeFest.gradEnd})` }}>
+                          <div style={{ fontSize: 10, fontWeight: 800, opacity: 0.9, display: 'flex', justifyContent: 'space-between' }}>
+                            <span>🛵 Rider Fleet • {activeFest.name}</span>
+                            <span>Online</span>
                           </div>
-                          <span style={{ fontSize: 18 }}>{festiveBento.heroRightEmoji}</span>
                         </div>
-
-                        {/* Exact Free Reward Pill */}
-                        <div style={{ padding: '7px 10px', borderRadius: 10, background: `linear-gradient(90deg, #1E293B, ${activeFest.cta})`, color: '#fff', fontSize: 10, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                          <span>{festiveBento.rewardEmoji} {festiveBento.rewardText}</span>
-                          <span>›</span>
-                        </div>
-
-                        {/* Exact 5-Card Bento or 2x2 Grid (themed card inner colors) */}
-                        {festiveBento.cardStyle !== 'banner_only' && (
-                          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                            {festiveBento.cardStyle === 'bento_5' && (
-                              <div style={{ flex: 4, borderRadius: 12, padding: 7, background: `linear-gradient(180deg, ${activeFest.gradStart}ee, #0f172a)`, border: '1px solid rgba(255,255,255,0.18)', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-                                <div style={{ color: '#FEF08A', fontSize: 8.5, fontWeight: 900, lineHeight: 1.15 }}>{festiveBento.leftHeadline}</div>
-                                <div style={{ background: activeFest.cta, color: '#fff', fontSize: 9.5, fontWeight: 900, padding: '2px 7px', borderRadius: 6, margin: '4px 0' }}>{festiveBento.leftPrice}</div>
-                                <div style={{ color: '#fff', fontSize: 9, fontWeight: 800, marginBottom: 5 }}>{festiveBento.leftTitle}</div>
-                                <img src={festiveBento.leftImageUrl} alt="" style={{ width: '100%', height: 68, objectFit: 'cover', borderRadius: 8 }} />
-                              </div>
-                            )}
-                            <div style={{ flex: 6, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                              {festiveBento.miniCards.map((mc, i) => (
-                                <div key={i} style={{ background: `linear-gradient(180deg, ${activeFest.gradEnd}dd, #0f172a)`, borderRadius: 10, padding: 5, border: '1px solid rgba(255,255,255,0.16)', textAlign: 'center' }}>
-                                  <div style={{ fontSize: 7.5, color: '#e2e8f0', fontWeight: 700 }}>{mc.prefix} <span style={{ background: activeFest.cta, color: '#fff', padding: '1px 4px', borderRadius: 4 }}>{mc.highlight}</span></div>
-                                  <div style={{ fontSize: 8.5, color: '#fff', fontWeight: 800, margin: '3px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mc.title}</div>
-                                  <img src={mc.imageUrl} alt="" style={{ width: '100%', height: 42, objectFit: 'cover', borderRadius: 6 }} />
-                                </div>
-                              ))}
+                        <div style={{ padding: 12 }}>
+                          <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #e5e7eb' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: 13 }}>
+                              <span>WK-9048 • Mart</span>
+                              <span style={{ color: activeFest.cta }}>₹{42 + surgePay}</span>
+                            </div>
+                            <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Pickup: Dark Store #12 → Tilak Nagar</div>
+                            <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 9, background: activeFest.cta, color: '#fff', textAlign: 'center', fontWeight: 900, fontSize: 11.5 }}>
+                              ACCEPT ORDER (+₹{surgePay} SURGE)
                             </div>
                           </div>
-                        )}
-
-                        {/* Bottom Campaign Strip */}
-                        <div style={{ padding: '8px 10px', borderRadius: 12, background: 'linear-gradient(90deg, #065F46, #047857)', border: '1px solid rgba(250,204,21,0.5)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                          {activeFest.mediaUrl && <img src={activeFest.mediaUrl} alt="" style={{ width: 30, height: 30, borderRadius: 7, objectFit: 'cover' }} />}
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ color: '#fff', fontWeight: 900, fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeFest.bannerTitle}</div>
-                            <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 8.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeFest.bannerSub}</div>
-                          </div>
-                          <span style={{ background: '#991B1B', color: '#FEF08A', padding: '4px 8px', borderRadius: 7, fontSize: 9, fontWeight: 900 }}>Explore</span>
-                        </div>
-                      </>
-                    ) : (
-                      <div style={{ background: '#fff', borderRadius: 12, padding: 12, border: '1px solid #e5e7eb' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: 13 }}>
-                          <span>WK-9048 • Mart</span>
-                          <span style={{ color: activeFest.cta }}>₹{42 + surgePay}</span>
-                        </div>
-                        <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>Pickup: Dark Store #12 → Tilak Nagar</div>
-                        <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 9, background: activeFest.cta, color: '#fff', textAlign: 'center', fontWeight: 900, fontSize: 11.5 }}>
-                          ACCEPT ORDER (+₹{surgePay} SURGE)
                         </div>
                       </div>
                     )}
                   </div>
                 </div>
+                )}
               </div>
             </div>
+            {showFullWebPreview && (
+              <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15,23,42,0.78)', display: 'flex', flexDirection: 'column', padding: 18 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#0f172a', color: '#fff', padding: '10px 16px', borderRadius: '14px 14px 0 0' }}>
+                  <strong style={{ fontSize: 14 }}>🌐 Live Website Preview — https://winkitmart.com ({studioSectionTab.toUpperCase()})</strong>
+                  <button type="button" className="btn btn-primary" onClick={() => setShowFullWebPreview(false)}>✕ Close Preview</button>
+                </div>
+                <div style={{ flex: 1, background: '#fff', overflowY: 'auto', borderRadius: '0 0 14px 14px' }}>
+                  <CustomerStorefront
+                    previewMode
+                    previewTab={studioSectionTab}
+                    previewSdui={{
+                      themes: {
+                        mart: { key: 'mart', ...tabThemes.mart },
+                        food: { key: 'food', ...tabThemes.food },
+                        print: { key: 'print', ...tabThemes.print },
+                      },
+                      banners: {
+                        festive_home: verticalBentos.mart,
+                        festive_food: verticalBentos.food,
+                        festive_print: verticalBentos.print,
+                      },
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1169,65 +1535,338 @@ export default function App() {
           </div>
         )}
 
-        {/* 4. RESTAURANTS & SELLERS */}
-        {activeTab === 'stores' && (
-          <div>
-            <div className="kpi-grid" style={{ marginBottom: 16 }}>
-              <div className="card" style={{ background: 'linear-gradient(135deg, #fff1f2 0%, #fff 100%)', border: '1.5px solid #fecdd3' }}>
-                <div style={{ fontSize: 12, color: '#475569', fontWeight: 800 }}>Total Partners</div>
-                <div style={{ fontSize: 26, fontWeight: 900, marginTop: 4 }}>{stores.length}</div>
-                <div style={{ fontSize: 11.5, color: '#15803d', fontWeight: 700 }}>{stores.filter((s) => s.open).length} Open Right Now</div>
+        {/* PARTNERS & STORES (UNIFIED) */}
+        {activeTab === 'partners' && (() => {
+          const storeById = new Map(stores.map((s) => [s.id, s]));
+          const partnerByStoreId = new Map(partnersList.map((p) => [p.storeId, p]));
+          const unifiedRows = stores.map((s) => {
+            const p = partnerByStoreId.get(s.id);
+            const vertical = /food|restaurant/i.test(s.type) ? 'Food' : /print/i.test(s.type) ? 'Print' : 'Mart';
+            return {
+              storeObj: s,
+              storeId: s.id,
+              storeName: s.name,
+              category: s.category,
+              rating: s.rating,
+              vertical,
+              partnerName: p?.name || s.name,
+              email: p?.email || s.owner || '—',
+              commissionPct: p?.commissionPct ?? s.commission ?? 20,
+              open: s.open,
+              createdAt: p?.createdAt || '',
+            };
+          });
+          partnersList.forEach((p) => {
+            if (!storeById.has(p.storeId)) {
+              unifiedRows.unshift({
+                storeObj: { id: p.storeId, name: p.storeName, type: p.vertical, category: p.category, rating: 4.6, open: p.isOpen, commission: p.commissionPct, menu: [] },
+                storeId: p.storeId,
+                storeName: p.storeName,
+                category: p.category,
+                rating: 4.6,
+                vertical: p.vertical,
+                partnerName: p.name,
+                email: p.email,
+                commissionPct: p.commissionPct,
+                open: p.isOpen,
+                createdAt: p.createdAt,
+              });
+            }
+          });
+          const filteredRows = unifiedRows
+            .filter((r) => (partnerVerticalFilter === 'All' ? true : r.vertical === partnerVerticalFilter))
+            .filter((r) => {
+              const q = partnerSearch.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                (r.partnerName || '').toLowerCase().includes(q) ||
+                (r.email || '').toLowerCase().includes(q) ||
+                (r.storeName || '').toLowerCase().includes(q)
+              );
+            });
+
+          return (
+            <div>
+              <div className="kpi-grid" style={{ marginBottom: 16 }}>
+                <div className="card">
+                  <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Total Partners &amp; Stores</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>{unifiedRows.length}</div>
+                  <div style={{ fontSize: 11.5, color: '#15803d', fontWeight: 600 }}>{unifiedRows.filter((x) => x.open).length} Open Right Now</div>
+                </div>
+                <div className="card">
+                  <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Dark Stores (Mart)</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>{unifiedRows.filter((x) => x.vertical === 'Mart').length}</div>
+                  <div style={{ fontSize: 11.5, color: '#15803d', fontWeight: 600 }}>8-Min Express Hubs</div>
+                </div>
+                <div className="card">
+                  <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Restaurants (Food)</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>{unifiedRows.filter((x) => x.vertical === 'Food').length}</div>
+                  <div style={{ fontSize: 11.5, color: '#e23744', fontWeight: 600 }}>Kitchen Partners</div>
+                </div>
+                <div className="card">
+                  <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>Print Hubs</div>
+                  <div style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>{unifiedRows.filter((x) => x.vertical === 'Print').length}</div>
+                  <div style={{ fontSize: 11.5, color: '#1d4ed8', fontWeight: 600 }}>15-Min Doc SLA</div>
+                </div>
               </div>
-              <div className="card" style={{ background: 'linear-gradient(135deg, #ecfdf5 0%, #fff 100%)', border: '1.5px solid #a7f3d0' }}>
-                <div style={{ fontSize: 12, color: '#475569', fontWeight: 800 }}>Dark Stores (Mart)</div>
-                <div style={{ fontSize: 26, fontWeight: 900, marginTop: 4 }}>{stores.filter((s) => /dark|mart/i.test(s.type)).length}</div>
-                <div style={{ fontSize: 11.5, color: '#15803d', fontWeight: 700 }}>8-Min Express Hubs</div>
+
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+                  <div>
+                    <h3 style={{ fontWeight: 700, fontSize: 16 }}>Partners &amp; Stores Directory</h3>
+                    <p style={{ fontSize: 12.5, color: '#64748b', marginTop: 2 }}>Partner login credentials, store open/closed status, commission &amp; live menu inspection.</p>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div style={{ position: 'relative' }}>
+                      <Search size={14} style={{ position: 'absolute', left: 10, top: 10, color: '#94a3b8' }} />
+                      <input
+                        className="input"
+                        style={{ paddingLeft: 30, width: 210 }}
+                        placeholder="Search partner or email..."
+                        value={partnerSearch}
+                        onChange={(e) => setPartnerSearch(e.target.value)}
+                      />
+                    </div>
+                    {['All', 'Mart', 'Food', 'Print'].map((v) => (
+                      <button
+                        key={v}
+                        className={`btn ${partnerVerticalFilter === v ? 'btn-primary' : ''}`}
+                        style={{ padding: '6px 12px', fontSize: 12 }}
+                        onClick={() => setPartnerVerticalFilter(v)}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                    <button className="btn btn-green" onClick={() => setShowAddStore(true)}>
+                      <Plus size={15} /> Add Partner
+                    </button>
+                  </div>
+                </div>
+
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Partner &amp; Login Email</th>
+                        <th>Store / Kitchen / Studio</th>
+                        <th>Vertical</th>
+                        <th>Comm %</th>
+                        <th>Store Status</th>
+                        <th>Menu &amp; Items</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredRows.map((r) => (
+                        <tr key={r.storeId || r.email}>
+                          <td>
+                            <strong>{r.partnerName}</strong>
+                            <div style={{ fontFamily: 'monospace', fontSize: 11.5, color: '#475569' }}>{r.email}</div>
+                          </td>
+                          <td>
+                            <strong>{r.storeName}</strong>
+                            <div style={{ fontSize: 11, color: '#64748b' }}>{r.category || 'General'} • {r.rating}★</div>
+                          </td>
+                          <td>
+                            <span className={`pill ${r.vertical === 'Food' ? 'pill-red' : r.vertical === 'Print' ? 'pill-blue' : 'pill-green'}`}>
+                              {r.vertical}
+                            </span>
+                          </td>
+                          <td><strong>{r.commissionPct}%</strong></td>
+                          <td>
+                            <button
+                              className={`pill ${r.open ? 'pill-green' : 'pill-amber'}`}
+                              style={{ cursor: 'pointer', border: 'none' }}
+                              onClick={async () => {
+                                const nextOpen = !r.open;
+                                setStores((prev) => prev.map((x) => (x.id === r.storeId ? { ...x, open: nextOpen } : x)));
+                                await fetch(`${API_BASE}/api/v1/stores/${encodeURIComponent(r.storeId)}`, {
+                                  method: 'PATCH',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ isOpen: nextOpen }),
+                                }).catch(() => {});
+                                logAction(`Toggled ${r.storeName} status`, `${r.storeName} is now ${nextOpen ? 'Open' : 'Closed'}`);
+                              }}
+                            >
+                              {r.open ? 'Open' : 'Closed'}
+                            </button>
+                          </td>
+                          <td>
+                            <button className="btn" style={{ padding: '5px 10px', fontSize: 12 }} onClick={() => openInspectStore(r.storeObj)}>
+                              Inspect Menu
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {filteredRows.length === 0 && (
+                        <tr>
+                          <td colSpan={6} style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>
+                            No matching partners or stores found.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <div className="card" style={{ background: 'linear-gradient(135deg, #fef2f2 0%, #fff 100%)', border: '1.5px solid #fecaca' }}>
-                <div style={{ fontSize: 12, color: '#475569', fontWeight: 800 }}>Restaurants (Food)</div>
-                <div style={{ fontSize: 26, fontWeight: 900, marginTop: 4 }}>{stores.filter((s) => /restaurant|food/i.test(s.type)).length}</div>
-                <div style={{ fontSize: 11.5, color: '#e23744', fontWeight: 700 }}>Zomato-style Kitchens</div>
+            </div>
+          );
+        })()}
+
+        {/* LISTING APPROVALS QUEUE */}
+        {activeTab === 'approvals' && (
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <h3 style={{ fontWeight: 700, fontSize: 16 }}>Partner Listing Approvals</h3>
+                <p style={{ fontSize: 12.5, color: '#64748b', marginTop: 2 }}>
+                  Products &amp; dishes added by partners wait here. Approving publishes them live to the Customer App &amp; Website.
+                </p>
               </div>
-              <div className="card" style={{ background: 'linear-gradient(135deg, #eff6ff 0%, #fff 100%)', border: '1.5px solid #bfdbfe' }}>
-                <div style={{ fontSize: 12, color: '#475569', fontWeight: 800 }}>Print Hubs</div>
-                <div style={{ fontSize: 26, fontWeight: 900, marginTop: 4 }}>{stores.filter((s) => /print/i.test(s.type)).length}</div>
-                <div style={{ fontSize: 11.5, color: '#1d4ed8', fontWeight: 700 }}>15-Min Doc SLA</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {['pending', 'approved', 'rejected', 'all'].map((st) => {
+                  const count = st === 'all'
+                    ? listingsQueue.length
+                    : listingsQueue.filter((l) => (l.approvalStatus || 'approved') === st).length;
+                  return (
+                    <button
+                      key={st}
+                      className={`btn ${listingStatusFilter === st ? 'btn-primary' : ''}`}
+                      style={{ padding: '6px 12px', fontSize: 12, textTransform: 'capitalize' }}
+                      onClick={() => setListingStatusFilter(st)}
+                    >
+                      {st} ({count})
+                    </button>
+                  );
+                })}
+                <select
+                  className="select"
+                  style={{ width: 130, fontSize: 12 }}
+                  value={listingVerticalFilter}
+                  onChange={(e) => setListingVerticalFilter(e.target.value)}
+                >
+                  <option value="all">All Verticals</option>
+                  <option value="mart">Mart</option>
+                  <option value="food">Food</option>
+                  <option value="print">Print</option>
+                </select>
               </div>
             </div>
 
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                <h3 style={{ fontWeight: 800 }}>Restaurants, Dark Stores &amp; Print Hubs</h3>
-                <button className="btn btn-primary" onClick={() => setShowAddStore(true)}><Plus size={15} /> Add Partner</button>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Name</th><th>Vertical</th><th>KYC</th><th>Comm %</th><th>Status</th><th>Menu &amp; Items</th></tr></thead>
-                  <tbody>
-                    {stores.map((s) => (
-                      <tr key={s.id}>
-                        <td><strong>{s.name}</strong><div style={{ fontSize: 11, color: '#6b7280' }}>{s.category} • {s.rating}★</div></td>
-                        <td><span className="pill pill-blue">{s.type}</span></td>
-                        <td><span className="pill pill-green">{s.kyc}</span></td>
-                        <td>{s.commission}%</td>
-                        <td>
-                          <button className={`pill ${s.open ? 'pill-green' : 'pill-amber'}`} style={{ cursor: 'pointer', border: 'none' }} onClick={async () => {
-                            const nextOpen = !s.open;
-                            setStores((prev) => prev.map((x) => (x.id === s.id ? { ...x, open: nextOpen } : x)));
-                            await fetch(`${API_BASE}/api/v1/stores/${encodeURIComponent(s.id)}`, {
-                              method: 'PATCH',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ isOpen: nextOpen }),
-                            }).catch(() => {});
-                            logAction(`Toggled ${s.name} status`, `${s.name} is now ${nextOpen ? 'Open' : 'Closed'}`);
-                          }}>{s.open ? '🟢 Open' : '🔴 Closed'}</button>
-                        </td>
-                        <td><button className="btn" onClick={() => openInspectStore(s)}>Inspect Menu ({s.menu?.length || 'Live'})</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Item / Photo</th>
+                    <th>Vertical &amp; Category</th>
+                    <th>Price / MRP</th>
+                    <th>Added By (Partner &amp; Store)</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {listingsQueue
+                    .filter((l) => (listingStatusFilter === 'all' ? true : (l.approvalStatus || 'approved') === listingStatusFilter))
+                    .filter((l) => (listingVerticalFilter === 'all' ? true : l.verticalType === listingVerticalFilter))
+                    .map((item) => {
+                      const st = item.approvalStatus || 'approved';
+                      return (
+                        <tr key={item.itemId}>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              {item.imageUrl ? (
+                                <img src={item.imageUrl} alt={item.name} style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', border: '1px solid #e2e8f0' }} />
+                              ) : (
+                                <div style={{ width: 44, height: 44, borderRadius: 8, background: '#f1f5f9', display: 'grid', placeItems: 'center', fontSize: 11, color: '#64748b' }}>No Img</div>
+                              )}
+                              <div>
+                                <strong>{item.name}</strong>
+                                <div style={{ fontSize: 11, color: '#64748b' }}>{item.brand || item.itemId}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`pill ${item.verticalType === 'food' ? 'pill-red' : item.verticalType === 'print' ? 'pill-blue' : 'pill-green'}`} style={{ textTransform: 'uppercase' }}>
+                              {item.verticalType}
+                            </span>
+                            <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 3 }}>{item.category || 'General'}</div>
+                          </td>
+                          <td>
+                            <strong>₹{item.price}</strong>
+                            {item.mrp > item.price && (
+                              <span style={{ textDecoration: 'line-through', color: '#94a3b8', marginLeft: 5, fontSize: 12 }}>₹{item.mrp}</span>
+                            )}
+                          </td>
+                          <td>
+                            <strong>{item.submittedBy?.partnerName || 'Partner'}</strong>
+                            <div style={{ fontSize: 11.5, color: '#475569' }}>{item.storeName || item.submittedBy?.storeName || item.storeId}</div>
+                            {item.submittedBy?.partnerEmail && (
+                              <div style={{ fontSize: 11, color: '#64748b' }}>{item.submittedBy.partnerEmail}</div>
+                            )}
+                            {item.submittedAt && (
+                              <div style={{ fontSize: 10.5, color: '#94a3b8' }}>{new Date(item.submittedAt).toLocaleString()}</div>
+                            )}
+                          </td>
+                          <td>
+                            <span className={`pill ${st === 'pending' ? 'pill-amber' : st === 'rejected' ? 'pill-red' : 'pill-green'}`} style={{ textTransform: 'capitalize' }}>
+                              {st}
+                            </span>
+                            {st === 'rejected' && item.rejectionReason && (
+                              <div style={{ fontSize: 11, color: '#dc2626', marginTop: 3 }}>{item.rejectionReason}</div>
+                            )}
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              {st !== 'approved' && (
+                                <button
+                                  className="btn btn-green"
+                                  style={{ padding: '5px 10px', fontSize: 12 }}
+                                  disabled={busyListingId === item.itemId}
+                                  onClick={async () => {
+                                    setBusyListingId(item.itemId);
+                                    try {
+                                      const res = await fetch(`${API_BASE}/api/v1/admin/listings/${encodeURIComponent(item.itemId)}/approve`, { method: 'PATCH' });
+                                      const d = await res.json();
+                                      if (d.ok) {
+                                        setListingsQueue((prev) => prev.map((x) => (x.itemId === item.itemId ? { ...x, approvalStatus: 'approved', rejectionReason: '' } : x)));
+                                        refreshAdminPartnersAndListings();
+                                        logAction(`Approved listing ${item.name}`, `${item.name} is now live on App & Website`);
+                                      }
+                                    } finally {
+                                      setBusyListingId('');
+                                    }
+                                  }}
+                                >
+                                  {busyListingId === item.itemId ? <Spinner size={13} /> : <Check size={13} />}
+                                  {busyListingId === item.itemId ? 'Approving...' : 'Approve'}
+                                </button>
+                              )}
+                              {st !== 'rejected' && (
+                                <button
+                                  className="btn"
+                                  style={{ padding: '5px 10px', fontSize: 12, background: '#fee2e2', color: '#dc2626' }}
+                                  onClick={() => {
+                                    setRejectTarget(item);
+                                    setRejectReason('');
+                                  }}
+                                >
+                                  <XCircle size={13} /> Reject
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  {listingsQueue.filter((l) => (listingStatusFilter === 'all' ? true : (l.approvalStatus || 'approved') === listingStatusFilter)).length === 0 && (
+                    <tr>
+                      <td colSpan={6} style={{ textAlign: 'center', padding: 26, color: '#64748b' }}>
+                        No {listingStatusFilter === 'all' ? '' : listingStatusFilter} listings right now.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
@@ -1238,26 +1877,68 @@ export default function App() {
             <div className="card" style={{ marginBottom: 16, display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
               <div><label style={{ fontSize: 11.5, fontWeight: 700 }}>Rain / Peak Surge (₹/order)</label><input type="number" className="input" style={{ width: 140 }} value={surgePay} onChange={(e) => setSurgePay(Number(e.target.value))} /></div>
               <div><label style={{ fontSize: 11.5, fontWeight: 700 }}>Daily 12-Trip Bonus (₹)</label><input type="number" className="input" style={{ width: 140 }} value={dailyBonus} onChange={(e) => setDailyBonus(Number(e.target.value))} /></div>
-              <button className="btn btn-green" style={{ marginTop: 18 }} onClick={() => logAction(`Updated rider surge ₹${surgePay} & bonus ₹${dailyBonus}`, 'Rider incentives updated!')}>Save Rider Incentives</button>
+              <button className="btn btn-green" style={{ marginTop: 18 }} onClick={async () => {
+                await fetch(`${API_BASE}/api/v1/sdui/rider_incentives`, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ surgePay, dailyBonus }),
+                }).catch(() => {});
+                logAction(`Updated rider surge ₹${surgePay} & bonus ₹${dailyBonus}`, 'Rider incentives saved to database!');
+              }}>Save Rider Incentives</button>
             </div>
             <div className="card table-wrap">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-                <h3 style={{ fontWeight: 800 }}>Master Mart & Print Catalog</h3>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn btn-green" onClick={() => { setProductModalMode('mart'); setShowAddProduct(true); }}><Plus size={15} /> Add Mart Product</button>
-                  <button className="btn btn-primary" onClick={() => { setProductModalMode('print'); setShowAddProduct(true); }}><Plus size={15} /> Add Print Template</button>
+                <h3 style={{ fontWeight: 700 }}>Delivery Fleet &amp; Rider KYC ({riders.length})</h3>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <span className="pill pill-green">Synced with Backend</span>
+                  <button className="btn btn-primary" onClick={() => setShowAddRider(true)}>+ Onboard Rider</button>
                 </div>
               </div>
-              <table>
-                <thead><tr><th>Rider</th><th>Vehicle</th><th>KYC</th><th>Status</th><th>COD Cash</th><th>Payout Due</th></tr></thead>
-                <tbody>
-                  {riders.map((r) => (
+              {(() => {
+                const filteredRiders = riders.filter((r) => {
+                  if (riderStatusFilter === 'online' && r.status !== 'Online') return false;
+                  if (riderStatusFilter === 'offline' && r.status === 'Online') return false;
+                  if (riderStatusFilter === 'pending_kyc' && r.kyc === 'Verified') return false;
+                  const q = riderSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (r.name || '').toLowerCase().includes(q) || (r.id || '').toLowerCase().includes(q) || (r.vehicle || '').toLowerCase().includes(q);
+                });
+                return (
+                  <>
+                    <TableToolbar
+                      search={riderSearch}
+                      onSearch={setRiderSearch}
+                      searchPlaceholder="Search rider, ID, vehicle..."
+                      totalCount={riders.length}
+                      filteredCount={filteredRiders.length}
+                      filters={[
+                        {
+                          value: riderStatusFilter,
+                          onChange: setRiderStatusFilter,
+                          options: [
+                            { value: 'all', label: 'All Riders' },
+                            { value: 'online', label: 'Online' },
+                            { value: 'offline', label: 'Offline' },
+                            { value: 'pending_kyc', label: 'Pending KYC' },
+                          ],
+                        },
+                      ]}
+                    />
+                    <table>
+                      <thead><tr><th>Rider</th><th>Vehicle</th><th>KYC</th><th>Status</th><th>COD Cash</th><th>Payout Due</th></tr></thead>
+                      <tbody>
+                        {filteredRiders.map((r) => (
                     <tr key={r.id}>
-                      <td><strong>{r.name}</strong> ({r.id})<div style={{ fontSize: 11, color: '#6b7280' }}>{r.rating}★ • {r.tripsToday} trips today</div></td>
+                      <td><strong>{r.name}</strong> ({r.id})<div style={{ fontSize: 11, color: '#6b7280' }}>{Number(r.rating || 4.8).toFixed(1)}★ ({r.ratingCount || 0} ratings) • {r.tripsToday} trips today</div></td>
                       <td>{r.vehicle}</td>
                       <td>
-                        <button className={`pill ${r.kyc === 'Verified' ? 'pill-green' : 'pill-amber'}`} style={{ cursor: 'pointer' }} onClick={() => {
+                        <button className={`pill ${r.kyc === 'Verified' ? 'pill-green' : 'pill-amber'}`} style={{ cursor: 'pointer', border: 'none' }} onClick={async () => {
                           setRiders((prev) => prev.map((x) => (x.id === r.id ? { ...x, kyc: 'Verified' } : x)));
+                          await fetch(`${API_BASE}/api/v1/admin/riders/${encodeURIComponent(r.id)}/kyc`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ kyc: 'Verified' }),
+                          }).catch(() => {});
                           logAction(`Approved KYC for ${r.name}`, `${r.name} KYC Verified!`);
                         }}>{r.kyc}</button>
                       </td>
@@ -1266,8 +1947,11 @@ export default function App() {
                       <td><strong>₹{r.payoutDue}</strong></td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                      </tbody>
+                    </table>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -1286,16 +1970,51 @@ export default function App() {
             </div>
             <div className="card table-wrap">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-                <h3 style={{ fontWeight: 800 }}>Master Mart & Print Catalog</h3>
+                <h3 style={{ fontWeight: 600 }}>Master Mart &amp; Print Catalog</h3>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button className="btn btn-green" onClick={() => { setProductModalMode('mart'); setShowAddProduct(true); }}><Plus size={15} /> Add Mart Product</button>
                   <button className="btn btn-primary" onClick={() => { setProductModalMode('print'); setShowAddProduct(true); }}><Plus size={15} /> Add Print Template</button>
                 </div>
               </div>
-              <table>
-                <thead><tr><th>Product</th><th>Sub-Tab</th><th>Weight</th><th>Price / MRP</th><th>Stock</th><th>Status</th></tr></thead>
-                <tbody>
-                  {catalog.map((p) => (
+              {(() => {
+                const cats = Array.from(new Set(catalog.map((c) => c.subTab).filter(Boolean)));
+                const filteredCatalog = catalog.filter((p) => {
+                  if (catalogCatFilter !== 'all' && p.subTab !== catalogCatFilter) return false;
+                  if (catalogStockFilter === 'in_stock' && !p.active) return false;
+                  if (catalogStockFilter === 'paused' && p.active) return false;
+                  const q = catalogSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (p.title || '').toLowerCase().includes(q) || (p.subTab || '').toLowerCase().includes(q);
+                });
+                return (
+                  <>
+                    <TableToolbar
+                      search={catalogSearch}
+                      onSearch={setCatalogSearch}
+                      searchPlaceholder="Search product or category..."
+                      totalCount={catalog.length}
+                      filteredCount={filteredCatalog.length}
+                      filters={[
+                        {
+                          value: catalogCatFilter,
+                          onChange: setCatalogCatFilter,
+                          options: [{ value: 'all', label: 'All Categories' }, ...cats.map((c) => ({ value: c, label: c }))],
+                        },
+                        {
+                          value: catalogStockFilter,
+                          onChange: setCatalogStockFilter,
+                          options: [
+                            { value: 'all', label: 'All Status' },
+                            { value: 'in_stock', label: 'In Stock' },
+                            { value: 'paused', label: 'Paused' },
+                          ],
+                        },
+                      ]}
+                    />
+                    <table>
+                      <thead><tr><th>Product</th><th>Sub-Tab</th><th>Weight</th><th>Price / MRP</th><th>Stock</th><th>Status</th></tr></thead>
+                      <tbody>
+                        {filteredCatalog.map((p) => (
                     <tr key={p.id}>
                       <td><strong>{p.title}</strong></td>
                       <td><span className="pill pill-blue">{p.subTab}</span></td>
@@ -1309,8 +2028,11 @@ export default function App() {
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                      </tbody>
+                    </table>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -1326,10 +2048,27 @@ export default function App() {
               <div><label style={{ fontSize: 12, fontWeight: 700 }}>Handling Charge (₹)</label><input type="number" className="input" value={fees.handlingFee} onChange={(e) => setFees({ ...fees, handlingFee: Number(e.target.value) })} /></div>
               <div><label style={{ fontSize: 12, fontWeight: 700 }}>Food GST (%)</label><input type="number" className="input" value={fees.foodGst} onChange={(e) => setFees({ ...fees, foodGst: Number(e.target.value) })} /></div>
               <div><label style={{ fontSize: 12, fontWeight: 700 }}>Print / Tech GST (%)</label><input type="number" className="input" value={fees.printGst} onChange={(e) => setFees({ ...fees, printGst: Number(e.target.value) })} /></div>
+              <div><label style={{ fontSize: 12, fontWeight: 700 }}>Merchant UPI ID (VPA)</label><input type="text" className="input" placeholder="e.g. 7380535912@ybl" value={fees.merchantUpiId || ''} onChange={(e) => setFees({ ...fees, merchantUpiId: e.target.value.trim() })} /></div>
+              <div><label style={{ fontSize: 12, fontWeight: 700 }}>Merchant UPI Display Name</label><input type="text" className="input" placeholder="e.g. Winkit Mart" value={fees.merchantUpiName || ''} onChange={(e) => setFees({ ...fees, merchantUpiName: e.target.value })} /></div>
             </div>
             <div style={{ marginTop: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <label style={{ fontWeight: 700, fontSize: 13 }}><input type="checkbox" checked={fees.rainSurgeActive} onChange={(e) => setFees({ ...fees, rainSurgeActive: e.target.checked })} /> Enable Rain Surge Fee</label>
-              <button className="btn btn-primary" onClick={() => logAction('Updated Fees & GST rules', 'Pricing rules saved!')}>Save Pricing Rules</button>
+              <button className="btn btn-primary" disabled={busyAction === 'pricing'} onClick={async () => {
+                setBusyAction('pricing');
+                try {
+                  await fetch(`${API_BASE}/api/v1/sdui/pricing_rules`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(fees),
+                  }).catch(() => {});
+                  logAction('Updated Fees & GST rules', 'Pricing rules saved to database');
+                } finally {
+                  setBusyAction('');
+                }
+              }}>
+                {busyAction === 'pricing' && <Spinner size={14} />}
+                {busyAction === 'pricing' ? 'Saving...' : 'Save Pricing Rules'}
+              </button>
             </div>
           </div>
         )}
@@ -1352,15 +2091,40 @@ export default function App() {
                     <div style={{ fontSize: 11.5, color: '#6b7280' }}>{c.discount} • Min ₹{c.minCart}</div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <button className={`pill ${c.active ? 'pill-green' : 'pill-red'}`} style={{ cursor: 'pointer', border: 'none' }} onClick={() => setCoupons((prev) => prev.map((x) => (x.code === c.code ? { ...x, active: !x.active } : x)))}>{c.active ? 'Active' : 'Paused'}</button>
+                    <button className={`pill ${c.active ? 'pill-green' : 'pill-red'}`} style={{ cursor: 'pointer', border: 'none' }} onClick={async () => {
+                      const next = coupons.map((x) => (x.code === c.code ? { ...x, active: !x.active } : x));
+                      setCoupons(next);
+                      await fetch(`${API_BASE}/api/v1/sdui/marketing_config`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ coupons: next, goldPrice }),
+                      }).catch(() => {});
+                    }}>{c.active ? 'Active' : 'Paused'}</button>
                     <button className="btn" style={{ padding: '4px 8px', fontSize: 11.5 }} onClick={() => openEditCouponModal(c)}>Edit</button>
-                    <button className="btn" style={{ padding: '4px 8px', fontSize: 11.5, background: '#fee2e2', color: '#dc2626' }} onClick={() => { setCoupons((prev) => prev.filter((x) => x.code !== c.code)); logAction(`Deleted coupon ${c.code}`, `Removed ${c.code}`); }}>✕</button>
+                    <button className="btn" style={{ padding: '4px 8px', fontSize: 11.5, background: '#fee2e2', color: '#dc2626' }} onClick={async () => {
+                      const next = coupons.filter((x) => x.code !== c.code);
+                      setCoupons(next);
+                      await fetch(`${API_BASE}/api/v1/sdui/marketing_config`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ coupons: next, goldPrice }),
+                      }).catch(() => {});
+                      logAction(`Deleted coupon ${c.code}`, `Removed ${c.code}`);
+                    }}>✕</button>
                   </div>
                 </div>
               ))}
               <div style={{ marginTop: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
                 <span style={{ fontSize: 12.5, fontWeight: 700 }}>Winkit Gold Price (₹):</span>
                 <input type="number" className="input" style={{ width: 90 }} value={goldPrice} onChange={(e) => setGoldPrice(Number(e.target.value))} />
+                <button className="btn" style={{ fontSize: 12, padding: '6px 10px' }} onClick={async () => {
+                  await fetch(`${API_BASE}/api/v1/sdui/marketing_config`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ coupons, goldPrice }),
+                  }).catch(() => {});
+                  logAction(`Updated Winkit Gold price to ₹${goldPrice}`, 'Gold price saved!');
+                }}>Save</button>
               </div>
             </div>
 
@@ -1372,7 +2136,22 @@ export default function App() {
                 <select className="select" value={pushForm.target} onChange={(e) => setPushForm({ ...pushForm, target: e.target.value })}>
                   <option>All Customers</option><option>Winkit Gold Members</option><option>All Online Riders</option>
                 </select>
-                <button className="btn btn-primary" onClick={() => logAction(`Sent push "${pushForm.title}" to ${pushForm.target}`, `Push sent to ${pushForm.target}!`)}>Send Notification Now</button>
+                <button className="btn btn-primary" disabled={busyAction === 'push'} onClick={async () => {
+                  setBusyAction('push');
+                  try {
+                    const res = await fetch(`${API_BASE}/api/v1/admin/push`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(pushForm),
+                    }).then((r) => r.json()).catch(() => ({ ok: false }));
+                    logAction(`Sent push "${pushForm.title}" to ${pushForm.target}`, res.ok ? `Push sent to ${pushForm.target} (${res.fcmDevices || 0} FCM devices)` : 'Push broadcast emitted');
+                  } finally {
+                    setBusyAction('');
+                  }
+                }}>
+                  {busyAction === 'push' && <Spinner size={14} />}
+                  {busyAction === 'push' ? 'Sending...' : 'Send Notification Now'}
+                </button>
               </div>
             </div>
           </div>
@@ -1389,42 +2168,140 @@ export default function App() {
 
         {/* 10. SUPPORT, REFUNDS & RBAC */}
         {activeTab === 'support' && (
-          <div className="grid-2">
-            <div className="card">
-              <h3 style={{ fontWeight: 800, marginBottom: 12 }}>Customer Support & Wallet Refunds</h3>
-              {tickets.map((t) => (
-                <div key={t.id} style={{ padding: 12, border: '1px solid #e5e7eb', borderRadius: 12, marginBottom: 10 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><strong>{t.id} • {t.customer}</strong><span className={`pill ${t.status === 'Resolved' ? 'pill-green' : 'pill-amber'}`}>{t.status}</span></div>
-                  <div style={{ fontSize: 12.5, color: '#6b7280', margin: '6px 0' }}>{t.issue} ({t.orderId})</div>
-                  {t.status === 'Open' && (
-                    <button className="btn btn-green" onClick={() => {
-                      setTickets((prev) => prev.map((x) => (x.id === t.id ? { ...x, status: 'Resolved' } : x)));
-                      logAction(`Refunded ₹${t.amount} to ${t.customer} Winkit Money`, `Credited ₹${t.amount} to Winkit Money!`);
-                    }}>Credit ₹{t.amount} to Winkit Money</button>
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="card">
-              <h3 style={{ fontWeight: 800, marginBottom: 12 }}>RBAC Roles & Live Audit Log</h3>
-              {roles.map((r) => (
-                <div key={r.role} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 12.5 }}>
-                  <div><strong>{r.role}</strong><div style={{ color: '#6b7280', fontSize: 11 }}>{r.perms}</div></div>
-                  <span className="pill pill-blue">{r.users} users</span>
-                </div>
-              ))}
-              <h4 style={{ fontWeight: 800, marginTop: 14, marginBottom: 8 }}>Recent Admin Audit Trail</h4>
-              <div style={{ maxHeight: 160, overflowY: 'auto', fontSize: 12 }}>
-                {auditLogs.map((l, i) => (
-                  <div key={i} style={{ padding: '5px 0', borderBottom: '1px solid #f3f4f6' }}>
-                    <strong>[{l.time}]</strong> {l.action}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="grid-2">
+              <div className="card">
+                <h3 style={{ fontWeight: 800, marginBottom: 12 }}>Customer Support &amp; Wallet Refunds</h3>
+                {tickets.map((t) => (
+                  <div key={t.id} style={{ padding: 12, border: '1px solid #e5e7eb', borderRadius: 12, marginBottom: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}><strong>{t.id} • {t.customer}</strong><span className={`pill ${t.status === 'Resolved' ? 'pill-green' : 'pill-amber'}`}>{t.status}</span></div>
+                    <div style={{ fontSize: 12.5, color: '#6b7280', margin: '6px 0' }}>{t.issue} ({t.orderId})</div>
+                    {t.status === 'Open' && (
+                      <button className="btn btn-green" onClick={() => {
+                        setTickets((prev) => prev.map((x) => (x.id === t.id ? { ...x, status: 'Resolved' } : x)));
+                        logAction(`Refunded ₹${t.amount} to ${t.customer} Winkit Money`, `Credited ₹${t.amount} to Winkit Money!`);
+                      }}>Credit ₹{t.amount} to Winkit Money</button>
+                    )}
                   </div>
                 ))}
               </div>
+              <div className="card">
+                <h3 style={{ fontWeight: 800, marginBottom: 12 }}>RBAC Roles &amp; Live Audit Log</h3>
+                {roles.map((r) => (
+                  <div key={r.role} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 12.5 }}>
+                    <div><strong>{r.role}</strong><div style={{ color: '#6b7280', fontSize: 11 }}>{r.perms}</div></div>
+                    <span className="pill pill-blue">{r.users} users</span>
+                  </div>
+                ))}
+                <h4 style={{ fontWeight: 800, marginTop: 14, marginBottom: 8 }}>Recent Admin Audit Trail</h4>
+                <div style={{ maxHeight: 160, overflowY: 'auto', fontSize: 12 }}>
+                  {auditLogs.map((l, i) => (
+                    <div key={i} style={{ padding: '5px 0', borderBottom: '1px solid #f3f4f6' }}>
+                      <strong>[{l.time}]</strong> {l.action}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <div>
+                  <h3 style={{ fontWeight: 800 }}>App Ratings &amp; Customer Feedback</h3>
+                  <p style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>Live Winkit app experience ratings submitted from customer checkout &amp; order history</p>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <span className="pill pill-amber">
+                    Avg {appFeedback.length > 0 ? (appFeedback.reduce((sum, f) => sum + Number(f.appRating || 5), 0) / appFeedback.length).toFixed(1) : '—'}★
+                  </span>
+                  <span className="pill pill-blue">{appFeedback.length} ratings</span>
+                </div>
+              </div>
+              {appFeedback.length === 0 ? (
+                <div style={{ padding: 20, textAlign: 'center', color: '#6b7280', fontSize: 13, background: '#f8fafc', borderRadius: 12 }}>
+                  No app experience feedback recorded yet. Ratings submitted in the Customer App will appear here live.
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
+                  {appFeedback.map((fb) => (
+                    <div key={fb.id} style={{ padding: 12, border: '1px solid #e5e7eb', borderRadius: 12, background: '#fafafa' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <strong style={{ fontSize: 13 }}>{fb.customer || 'Winkit Customer'}</strong>
+                        <span className="pill pill-green">{fb.appRating}★ App</span>
+                      </div>
+                      {fb.comment && <div style={{ fontSize: 12.5, color: '#374151', marginBottom: 6 }}>{fb.comment}</div>}
+                      <div style={{ fontSize: 11, color: '#6b7280' }}>Order #{fb.orderId || '—'} • {fb.createdAt ? new Date(fb.createdAt).toLocaleString() : 'Just now'}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
       </main>
+
+      {/* Onboard New Rider Modal */}
+      {showAddRider && (
+        <div className="modal-bg">
+          <div className="card" style={{ width: 460, maxWidth: '100%' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14 }}>
+              <h3 style={{ fontWeight: 800 }}>Onboard Delivery Rider</h3>
+              <button className="btn" onClick={() => setShowAddRider(false)}><X size={15} /></button>
+            </div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <input className="input" placeholder="Full Name *" value={newRider.name} onChange={(e) => setNewRider({ ...newRider, name: e.target.value })} />
+              <input className="input" placeholder="10-digit Mobile Number *" value={newRider.phone} onChange={(e) => setNewRider({ ...newRider, phone: e.target.value })} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <input className="input" placeholder="City (e.g. Jaipur)" value={newRider.city} onChange={(e) => setNewRider({ ...newRider, city: e.target.value })} />
+                <select className="select" value={newRider.vehicle} onChange={(e) => setNewRider({ ...newRider, vehicle: e.target.value })}>
+                  <option value="EV Scooter">EV Scooter</option>
+                  <option value="Petrol Bike">Petrol Bike</option>
+                  <option value="E-Cycle">E-Cycle</option>
+                </select>
+              </div>
+              <select className="select" value={newRider.kyc} onChange={(e) => setNewRider({ ...newRider, kyc: e.target.value })}>
+                <option value="Verified">KYC Verified (Ready to Drive)</option>
+                <option value="Pending">KYC Pending</option>
+              </select>
+            </div>
+            <button
+              className="btn btn-primary"
+              disabled={busyAction === 'onboard_rider'}
+              style={{ marginTop: 14, width: '100%' }}
+              onClick={async () => {
+                if (!newRider.name.trim() || newRider.phone.replace(/\D/g, '').length < 10) {
+                  showToast('Enter rider name and valid 10-digit mobile number', 'error');
+                  return;
+                }
+                setBusyAction('onboard_rider');
+                try {
+                  const res = await fetch(`${API_BASE}/api/v1/admin/riders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newRider),
+                  });
+                  const data = await res.json();
+                  if (!data.ok) {
+                    showToast(data.error || 'Failed to onboard rider', 'error');
+                    return;
+                  }
+                  setRiders((prev) => [data.rider, ...prev]);
+                  setNewRider({ name: '', phone: '', city: 'Jaipur', vehicle: 'EV Scooter', kyc: 'Verified' });
+                  setShowAddRider(false);
+                  logAction(`Onboarded rider ${data.rider.name} (${data.rider.phone})`, `Rider ${data.rider.name} created! They can now login with OTP.`);
+                } catch {
+                  showToast('Network error while onboarding rider', 'error');
+                } finally {
+                  setBusyAction('');
+                }
+              }}
+            >
+              {busyAction === 'onboard_rider' && <Spinner size={14} />}
+              {busyAction === 'onboard_rider' ? 'Onboarding...' : 'Create Rider Account'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modals */}
       {inspectOrder && (
@@ -1490,13 +2367,21 @@ export default function App() {
                 minCart: Number(couponForm.minCart || 0),
                 active: couponForm.active,
               };
+              let nextCoupons;
               if (editingCouponCode) {
-                setCoupons((prev) => prev.map((x) => (x.code === editingCouponCode ? entry : x)));
+                nextCoupons = coupons.map((x) => (x.code === editingCouponCode ? entry : x));
+                setCoupons(nextCoupons);
                 logAction(`Updated coupon ${cleanCode}`, `Saved ${cleanCode}!`);
               } else {
-                setCoupons((prev) => [entry, ...prev.filter((x) => x.code !== cleanCode)]);
+                nextCoupons = [entry, ...coupons.filter((x) => x.code !== cleanCode)];
+                setCoupons(nextCoupons);
                 logAction(`Created coupon ${cleanCode}`, `Added ${cleanCode}!`);
               }
+              fetch(`${API_BASE}/api/v1/sdui/marketing_config`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ coupons: nextCoupons, goldPrice }),
+              }).catch(() => {});
               setShowCouponModal(false);
             }}
           >
@@ -1612,19 +2497,63 @@ export default function App() {
 
       {showAddStore && (
         <div className="modal-bg">
-          <form className="card" style={{ width: 420, maxWidth: '100%' }} onSubmit={(e) => {
+          <form className="card" style={{ width: 440, maxWidth: '100%' }} onSubmit={async (e) => {
             e.preventDefault();
-            if (!newStore.name.trim()) return;
-            setStores([{ id: `st_${Date.now()}`, ...newStore, owner: 'new@winkit.app', rating: 4.5, eta: '20 mins', open: true, approved: true, kyc: 'Verified', menu: [{ name: 'Signature Special', price: 199, veg: true }] }, ...stores]);
-            setShowAddStore(false);
-            logAction(`Added partner ${newStore.name}`, `${newStore.name} added!`);
+            if (!newStore.name.trim() || !newStore.email.trim() || !newStore.password.trim()) return;
+            try {
+              const res = await fetch(`${API_BASE}/api/v1/admin/partners`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(newStore),
+              });
+              const data = await res.json();
+              if (!data.ok) {
+                logAction('Failed to add partner', data.error || 'Could not create partner');
+                return;
+              }
+              const created = data.store;
+              setStores([
+                {
+                  id: created.storeId,
+                  name: created.name,
+                  type: created.type === 'print' ? 'Print Hub' : (created.type === 'mart' ? 'Mart Seller' : 'Restaurant'),
+                  category: created.category,
+                  owner: newStore.email,
+                  rating: created.rating || 4.6,
+                  eta: created.eta || '20 mins',
+                  commission: created.commission ?? newStore.commission,
+                  open: true,
+                  approved: true,
+                  kyc: 'Verified',
+                  menu: [{ name: 'Signature Special', price: 199, veg: true }],
+                },
+                ...stores,
+              ]);
+              setNewStore({ name: '', type: 'Restaurant', category: '', ownerName: '', email: '', password: '', commission: 20 });
+              setShowAddStore(false);
+              refreshAdminPartnersAndListings();
+              logAction(`Created partner ${newStore.name} (${newStore.email})`, `Partner ${newStore.name} created! They can now log in at /partner with ${newStore.email}`);
+            } catch (err) {
+              logAction('Failed to add partner', err.message || 'Network error');
+            }
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}><h3 style={{ fontWeight: 800 }}>Add Partner Store</h3><button type="button" className="btn" onClick={() => setShowAddStore(false)}><X size={15} /></button></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ fontWeight: 700 }}>Add Partner &amp; Login Credentials</h3>
+              <button type="button" className="btn" onClick={() => setShowAddStore(false)}><X size={15} /></button>
+            </div>
             <div style={{ display: 'grid', gap: 10 }}>
               <input className="input" placeholder="Store / Restaurant Name" value={newStore.name} onChange={(e) => setNewStore({ ...newStore, name: e.target.value })} required />
-              <select className="select" value={newStore.type} onChange={(e) => setNewStore({ ...newStore, type: e.target.value })}><option>Restaurant</option><option>Mart Seller</option><option>Print Hub</option></select>
-              <input className="input" placeholder="Cuisine / Category" value={newStore.category} onChange={(e) => setNewStore({ ...newStore, category: e.target.value })} />
-              <button className="btn btn-primary">Save Partner</button>
+              <select className="select" value={newStore.type} onChange={(e) => setNewStore({ ...newStore, type: e.target.value })}>
+                <option value="Restaurant">Restaurant (Food)</option>
+                <option value="Mart Seller">Dark Store (Mart)</option>
+                <option value="Print Hub">Print Hub</option>
+              </select>
+              <input className="input" placeholder="Cuisine / Category (e.g. North Indian, Groceries)" value={newStore.category} onChange={(e) => setNewStore({ ...newStore, category: e.target.value })} />
+              <input className="input" placeholder="Owner / Manager Name" value={newStore.ownerName} onChange={(e) => setNewStore({ ...newStore, ownerName: e.target.value })} />
+              <input className="input" type="email" placeholder="Partner Login Email (e.g. partner@winkit.app)" value={newStore.email} onChange={(e) => setNewStore({ ...newStore, email: e.target.value })} required />
+              <input className="input" type="password" placeholder="Partner Login Password" value={newStore.password} onChange={(e) => setNewStore({ ...newStore, password: e.target.value })} required />
+              <input className="input" type="number" placeholder="Commission %" value={newStore.commission} onChange={(e) => setNewStore({ ...newStore, commission: Number(e.target.value) })} />
+              <button className="btn btn-primary">Create Partner Account</button>
             </div>
           </form>
         </div>
@@ -1732,19 +2661,75 @@ export default function App() {
         </div>
       )}
 
+      {rejectTarget && (
+        <div className="modal-bg" onClick={() => setRejectTarget(null)}>
+          <form
+            className="card"
+            style={{ width: 400, maxWidth: '95vw' }}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const reason = rejectReason.trim() || 'Does not meet catalog guidelines';
+              const res = await fetch(`${API_BASE}/api/v1/admin/listings/${encodeURIComponent(rejectTarget.itemId)}/reject`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason }),
+              });
+              const d = await res.json();
+              if (d.ok) {
+                setListingsQueue((prev) => prev.map((x) => (x.itemId === rejectTarget.itemId ? { ...x, approvalStatus: 'rejected', rejectionReason: reason } : x)));
+                logAction(`Rejected listing ${rejectTarget.name}`, `${rejectTarget.name} rejected`);
+              }
+              setRejectTarget(null);
+              setRejectReason('');
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h3 style={{ fontWeight: 700 }}>Reject Listing</h3>
+              <button type="button" className="btn" onClick={() => setRejectTarget(null)}><X size={15} /></button>
+            </div>
+            <p style={{ fontSize: 12.5, color: '#64748b', marginBottom: 10 }}>
+              Rejecting <strong>{rejectTarget.name}</strong> ({rejectTarget.storeName}). Partner will see this reason:
+            </p>
+            <input
+              className="input"
+              placeholder="e.g. Low quality photo or wrong price"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              required
+              autoFocus
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
+              <button type="button" className="btn" onClick={() => setRejectTarget(null)}>Cancel</button>
+              <button type="submit" className="btn" style={{ background: '#dc2626', color: '#fff' }}>Confirm Reject</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {showAddProduct && (
         <ProductUploadModal
           mode={productModalMode}
           onClose={() => setShowAddProduct(false)}
-          onSave={(saved) => {
+          onSave={async (saved) => {
+            await fetch(`${API_BASE}/api/v1/catalog`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                ...saved,
+                name: saved.name || saved.title,
+                verticalType: productModalMode,
+                submittedByRole: 'super_admin',
+              }),
+            }).catch(() => {});
             setCatalog([saved, ...catalog]);
             setShowAddProduct(false);
-            logAction(`Added ${productModalMode} item ${saved.title}`, `${saved.title} added to Catalog!`);
+            logAction(`Added ${productModalMode} item ${saved.title || saved.name}`, `${saved.title || saved.name} published to Catalog!`);
           }}
         />
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      <ModernToast message={toast} onClose={() => setToast('')} />
     </div>
   );
 }

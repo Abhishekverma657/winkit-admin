@@ -122,9 +122,6 @@ export default function LandingPage({ onOpenLogin, onOpenRegister }) {
           </nav>
 
           <div className="lp-nav-actions">
-            <button type="button" className="btn" onClick={onOpenRegister}>
-              <UserPlus size={15} /> Register Partner
-            </button>
             <button type="button" className="btn btn-primary" onClick={() => onOpenLogin('food_partner')}>
               <Lock size={15} /> Partner Login
             </button>
@@ -146,10 +143,7 @@ export default function LandingPage({ onOpenLogin, onOpenRegister }) {
             <a href="#portals" onClick={() => setMobileNavOpen(false)}>Portals</a>
             <a href="#workflow" onClick={() => setMobileNavOpen(false)}>How It Works</a>
             <a href="#tech" onClick={() => setMobileNavOpen(false)}>Platform</a>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-              <button type="button" className="btn" onClick={() => { setMobileNavOpen(false); onOpenRegister(); }}>
-                <UserPlus size={14} /> Register
-              </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8, marginTop: 8 }}>
               <button type="button" className="btn btn-primary" onClick={() => { setMobileNavOpen(false); onOpenLogin('food_partner'); }}>
                 <Lock size={14} /> Partner Login
               </button>
@@ -180,9 +174,6 @@ export default function LandingPage({ onOpenLogin, onOpenRegister }) {
             <div className="lp-hero-ctas">
               <button type="button" className="lp-cta-primary" onClick={() => onOpenLogin('food_partner')}>
                 Partner Portal Login <ArrowRight size={17} />
-              </button>
-              <button type="button" className="lp-cta-secondary" onClick={onOpenRegister}>
-                <UserPlus size={16} /> Onboard Store / Restaurant
               </button>
             </div>
 
@@ -365,9 +356,6 @@ export default function LandingPage({ onOpenLogin, onOpenRegister }) {
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button type="button" className="lp-cta-primary" onClick={() => onOpenLogin('food_partner')}>
                 Partner Sign In <ArrowRight size={16} />
-              </button>
-              <button type="button" className="lp-cta-secondary" onClick={onOpenRegister}>
-                Register as Partner
               </button>
             </div>
           </div>

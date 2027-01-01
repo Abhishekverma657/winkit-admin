@@ -1,6 +1,8 @@
 import { io } from 'socket.io-client';
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000').replace(/\/+$/, '');
+const _envApi = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const _isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+export const API_BASE = _isLocalHost ? 'http://localhost:4000' : (_envApi || 'http://localhost:4000');
 
 let ringTimer = null;
 let sharedAudioCtx = null;
@@ -99,6 +101,17 @@ export function subscribeOrderEvents({ onNewOrder, onUpdatedOrder }) {
   if (onUpdatedOrder) socket.on('order:updated', onUpdatedOrder);
   return () => {
     stopOrderRingLoop();
+    socket.disconnect();
+  };
+}
+
+export function subscribeListingEvents({ onListingPending, onListingUpdated, onListingDeleted, onCatalogUpdated }) {
+  const socket = io(API_BASE, { transports: ['websocket', 'polling'] });
+  if (onListingPending) socket.on('listing:pending', onListingPending);
+  if (onListingUpdated) socket.on('listing:updated', onListingUpdated);
+  if (onListingDeleted) socket.on('listing:deleted', onListingDeleted);
+  if (onCatalogUpdated) socket.on('catalog:updated', onCatalogUpdated);
+  return () => {
     socket.disconnect();
   };
 }

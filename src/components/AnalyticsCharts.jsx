@@ -5,6 +5,7 @@ import {
 } from 'recharts';
 import { TrendingUp, ShoppingBag, IndianRupee, CheckCircle2, CreditCard, Activity } from 'lucide-react';
 import { API_BASE, subscribeOrderEvents } from '../utils/realtimeOrders';
+import { Spinner, TableToolbar } from './UiFeedback';
 
 export default function LiveAnalyticsBoard({ vertical = 'All', accent = '#e23744', onOpenThemes }) {
   const [data, setData] = useState(null);
@@ -252,6 +253,9 @@ export default function LiveAnalyticsBoard({ vertical = 'All', accent = '#e23744
 export function LiveSettlementBoard({ vertical = 'All', isAdmin = false, onNotify }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [settlingId, setSettlingId] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const loadSettlements = useCallback(() => {
     fetch(`${API_BASE}/api/v1/finance/settlements?vertical=${encodeURIComponent(vertical)}`)
@@ -272,14 +276,20 @@ export function LiveSettlementBoard({ vertical = 'All', isAdmin = false, onNotif
   }, [loadSettlements]);
 
   const releasePayout = async (row) => {
-    const r = await fetch(`${API_BASE}/api/v1/finance/settle`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ storeId: row.storeId, amount: row.netPayout }),
-    }).then((x) => x.json()).catch(() => ({ ok: false }));
-    if (r.ok) {
-      loadSettlements();
-      onNotify?.(`Released ₹${row.netPayout.toLocaleString('en-IN')} payout to ${row.name}!`);
+    if (settlingId) return;
+    setSettlingId(row.storeId);
+    try {
+      const r = await fetch(`${API_BASE}/api/v1/finance/settle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ storeId: row.storeId, amount: row.netPayout }),
+      }).then((x) => x.json()).catch(() => ({ ok: false }));
+      if (r.ok) {
+        loadSettlements();
+        onNotify?.(`Released ₹${row.netPayout.toLocaleString('en-IN')} payout to ${row.name}`);
+      }
+    } finally {
+      setSettlingId('');
     }
   };
 
@@ -314,7 +324,34 @@ export function LiveSettlementBoard({ vertical = 'All', isAdmin = false, onNotif
         </div>
         {loading ? (
           <div style={{ padding: 20, color: '#6b7280' }}>Loading settlements...</div>
-        ) : (
+        ) : (() => {
+          const filteredRows = rows.filter((r) => {
+            if (statusFilter === 'settled' && !r.settled) return false;
+            if (statusFilter === 'pending' && r.settled) return false;
+            const q = search.trim().toLowerCase();
+            if (!q) return true;
+            return (r.name || '').toLowerCase().includes(q) || (r.vertical || '').toLowerCase().includes(q);
+          });
+          return (
+          <>
+          <TableToolbar
+            search={search}
+            onSearch={setSearch}
+            searchPlaceholder="Search partner or vertical..."
+            totalCount={rows.length}
+            filteredCount={filteredRows.length}
+            filters={[
+              {
+                value: statusFilter,
+                onChange: setStatusFilter,
+                options: [
+                  { value: 'all', label: 'All Payouts' },
+                  { value: 'pending', label: 'Pending Payout' },
+                  { value: 'settled', label: 'Settled' },
+                ],
+              },
+            ]}
+          />
           <table>
             <thead>
               <tr>
@@ -328,7 +365,7 @@ export function LiveSettlementBoard({ vertical = 'All', isAdmin = false, onNotif
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {filteredRows.map((r) => (
                 <tr key={r.storeId}>
                   <td><strong>{r.name}</strong><div style={{ fontSize: 11, color: '#6b7280' }}>{r.vertical}</div></td>
                   <td>{r.orderCount} ({r.deliveredCount} delivered)</td>
@@ -343,10 +380,11 @@ export function LiveSettlementBoard({ vertical = 'All', isAdmin = false, onNotif
                       ) : (
                         <button
                           className="btn btn-green"
-                          disabled={r.netPayout <= 0}
+                          disabled={r.netPayout <= 0 || settlingId === r.storeId}
                           onClick={() => releasePayout(r)}
                         >
-                          Release Payout
+                          {settlingId === r.storeId && <Spinner size={13} />}
+                          {settlingId === r.storeId ? 'Releasing...' : 'Release Payout'}
                         </button>
                       )
                     ) : (
@@ -359,7 +397,9 @@ export function LiveSettlementBoard({ vertical = 'All', isAdmin = false, onNotif
               ))}
             </tbody>
           </table>
-        )}
+          </>
+          );
+        })()}
       </div>
     </div>
   );

@@ -30,10 +30,20 @@ import {
 import { io } from 'socket.io-client';
 import { QRCodeSVG } from 'qrcode.react';
 import { API_BASE } from '../utils/realtimeOrders';
+import { ModernToast } from './UiFeedback';
 import { DEFAULT_VERTICAL_BENTOS } from '../data/mockData';
 
-export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin }) {
-  const [activeTab, setActiveTab] = useState('mart'); // 'mart' | 'food' | 'browse' | 'reorder' | 'print'
+export default function CustomerStorefront({
+  onOpenPartnerPortal,
+  onPartnerLogin,
+  previewMode = false,
+  previewTab,
+  previewSdui,
+}) {
+  const [activeTab, setActiveTab] = useState(previewTab || 'mart'); // 'mart' | 'food' | 'browse' | 'reorder' | 'print'
+  useEffect(() => {
+    if (previewMode && previewTab) setActiveTab(previewTab);
+  }, [previewMode, previewTab]);
   const [martSubTab, setMartSubTab] = useState('All');
   const [foodSubTab, setFoodSubTab] = useState('All');
   const [pureVegOnly, setPureVegOnly] = useState(false);
@@ -52,6 +62,12 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
   });
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [bentoTick, setBentoTick] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => setBentoTick((t) => t + 1), 2800);
+    return () => clearInterval(id);
+  }, []);
 
   // Customer session & address
   const [customer, setCustomer] = useState(() => {
@@ -66,7 +82,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
     return localStorage.getItem('winkit_customer_addr') || 'NIMS University Campus, Jaipur 303121';
   });
   const [locationReady, setLocationReady] = useState(() => {
-    return localStorage.getItem('winkit_customer_loc_granted') === '1';
+    return previewMode || localStorage.getItem('winkit_customer_loc_granted') === '1';
   });
   const [detectingLoc, setDetectingLoc] = useState(false);
   const [locError, setLocError] = useState('');
@@ -278,7 +294,15 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
   }, []);
 
   // Admin SDUI configs (No hardcoded Christmas red fallback — uses live/cached Admin theme)
-  const themes = sdui?.themes || {};
+  const effectiveSdui = previewMode && previewSdui
+    ? {
+        ...(sdui || {}),
+        ...previewSdui,
+        themes: { ...(sdui?.themes || {}), ...(previewSdui.themes || {}) },
+        banners: { ...(sdui?.banners || {}), ...(previewSdui.banners || {}) },
+      }
+    : sdui;
+  const themes = effectiveSdui?.themes || {};
   const activeTheme =
     activeTab === 'food'
       ? themes.food || { gradStart: '#1E293B', gradEnd: '#0F172A', cta: '#E23744', bannerText: '' }
@@ -304,7 +328,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
         : activeTab === 'print'
           ? DEFAULT_VERTICAL_BENTOS.print
           : {};
-  const festive = { ...defaultTabBento, ...(sdui?.banners?.[bannerKey] || {}) };
+  const festive = { ...defaultTabBento, ...(effectiveSdui?.banners?.[bannerKey] || {}) };
   const martSubTabs = (festive.martSubTabs || [
     { label: 'All', emoji: '🛍️', active: true },
     { label: 'Winter', emoji: '❄️', active: true },
@@ -323,8 +347,8 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
     { label: 'Desserts', emoji: '🍨', active: true },
   ]).filter((t) => t.active !== false);
 
-  const fees = sdui?.fees || { deliveryFee: 25, freeDeliveryAbove: 199, platformFee: 5, surgeFee: 0 };
-  const coupons = sdui?.coupons || [];
+  const fees = effectiveSdui?.fees || { deliveryFee: 25, freeDeliveryAbove: 199, platformFee: 5, surgeFee: 0 };
+  const coupons = effectiveSdui?.coupons || [];
 
   // Partition catalog into Mart, Food, Print (same mapping as customer_app sdui_models.dart)
   const martItems = useMemo(() => {
@@ -902,7 +926,6 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
             {[
               { id: 'mart', label: 'Mart', icon: Zap },
               { id: 'food', label: 'Food', icon: UtensilsCrossed },
-              { id: 'browse', label: 'Browse', icon: LayoutGrid },
               { id: 'print', label: 'Print', icon: Printer },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -1053,8 +1076,8 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
         </div>
       </header>
 
-      {/* Full-Width Seamless Hero + 5-Card Bento (Per Tab: Mart / Food / Browse / Print) */}
-      {!loading && sdui && ['mart', 'food', 'browse', 'print'].includes(activeTab) && !q && (
+      {/* Full-Width Seamless Hero + 5-Card Bento (Per Tab: Mart / Food / Print) */}
+      {!loading && sdui && ['mart', 'food', 'print'].includes(activeTab) && !q && (
         <section
           className="cw-festive-hero cw-festive-hero-full"
           style={{
@@ -1092,27 +1115,36 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
                   </span>
                   <div className="cw-bento-left-title">{festive.leftTitle || 'Festive Combo'}</div>
                   <img
-                    src={festive.leftImageUrl || 'https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=400&q=80'}
+                    src={
+                      Array.isArray(festive.leftImages) && festive.leftImages.length > 0
+                        ? festive.leftImages[bentoTick % festive.leftImages.length]
+                        : festive.leftImageUrl || 'https://images.unsplash.com/photo-1583089892943-e02e5b017b6a?auto=format&fit=crop&w=400&q=80'
+                    }
                     alt="Hero"
+                    style={{ transition: 'opacity 0.45s ease' }}
                   />
                 </div>
               )}
               <div className="cw-bento-minis">
-                {(festive.miniCards || []).map((mc, i) => (
-                  <div
-                    key={i}
-                    className="cw-bento-mini"
-                    onClick={() => {
-                      if (activeTab === 'mart') setMartSubTab('All');
-                    }}
-                  >
-                    <span className="cw-mini-pill">
-                      {mc.prefix} <strong style={{ color: activeTheme.cta || '#15803D' }}>{mc.highlight}</strong>
-                    </span>
-                    <div className="cw-mini-title">{mc.title}</div>
-                    <img src={mc.imageUrl} alt={mc.title} />
-                  </div>
-                ))}
+                {(festive.miniCards || []).map((mc, i) => {
+                  const imgs = Array.isArray(mc.images) && mc.images.length > 0 ? mc.images : [mc.imageUrl];
+                  const activeImg = imgs[(bentoTick + i) % imgs.length] || mc.imageUrl;
+                  return (
+                    <div
+                      key={i}
+                      className="cw-bento-mini"
+                      onClick={() => {
+                        if (activeTab === 'mart') setMartSubTab('All');
+                      }}
+                    >
+                      <span className="cw-mini-pill">
+                        {mc.prefix} <strong style={{ color: activeTheme.cta || '#15803D' }}>{mc.highlight}</strong>
+                      </span>
+                      <div className="cw-mini-title">{mc.title}</div>
+                      <img src={activeImg} alt={mc.title} style={{ transition: 'opacity 0.45s ease' }} />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1263,35 +1295,6 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
               </div>
             )}
           </>
-        )}
-
-        {/* BROWSE CATEGORIES VIEW */}
-        {!loading && activeTab === 'browse' && (
-          <section>
-            <div className="cw-aisle-head" style={{ marginBottom: 16 }}>
-              <h2>Browse All Categories &amp; Aisles</h2>
-            </div>
-            <div className="cw-browse-grid">
-              {martByCategory.map(([cat, items]) => (
-                <div
-                  key={cat}
-                  className="cw-browse-card"
-                  onClick={() => {
-                    setMartSubTab('All');
-                    setSearchQuery(cat);
-                    setActiveTab('mart');
-                  }}
-                >
-                  <img
-                    src={items[0]?.imageUrl || 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80'}
-                    alt={cat}
-                  />
-                  <div className="cw-browse-title">{cat}</div>
-                  <div className="cw-browse-sub">{items.length} products • {martEtaText}</div>
-                </div>
-              ))}
-            </div>
-          </section>
         )}
 
         {/* REORDER & LIVE ORDER TRACKING VIEW (Only when Logged In) */}
@@ -1545,11 +1548,6 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
                   </button>
                 </li>
                 <li>
-                  <button type="button" onClick={() => { setActiveTab('browse'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
-                    Browse Categories
-                  </button>
-                </li>
-                <li>
                   <button type="button" onClick={() => { setActiveTab('reorder'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                     Track &amp; Reorder
                   </button>
@@ -1564,11 +1562,6 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
                 <li>
                   <button type="button" onClick={() => openInPagePartnerPortal('login')}>
                     Partner Sign In
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => openInPagePartnerPortal('register')}>
-                    Register Partner
                   </button>
                 </li>
                 <li>
@@ -2292,25 +2285,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
               </button>
             </div>
 
-            <div className="cw-partner-tabs">
-              <button
-                type="button"
-                className={partnerModalTab === 'login' ? 'active' : ''}
-                onClick={() => { setPartnerModalTab('login'); setPartnerRegDone(false); }}
-              >
-                Partner Sign In
-              </button>
-              <button
-                type="button"
-                className={partnerModalTab === 'register' ? 'active' : ''}
-                onClick={() => { setPartnerModalTab('register'); setPartnerLoginErr(''); }}
-              >
-                Register Partner
-              </button>
-            </div>
-
-            {partnerModalTab === 'login' ? (
-              <form onSubmit={handlePartnerModalLogin} style={{ display: 'grid', gap: 12 }}>
+            <form onSubmit={handlePartnerModalLogin} style={{ display: 'grid', gap: 12 }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', marginBottom: 6 }}>
                     SELECT PARTNER VERTICAL
@@ -2384,137 +2359,15 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
                   {partnerLoginBusy ? 'Signing In...' : 'Sign In to Partner Dashboard'} <ArrowRight size={15} />
                 </button>
               </form>
-            ) : partnerRegDone ? (
-              <div style={{ textAlign: 'center', padding: '12px 4px' }}>
-                <CheckCircle2 size={48} color="#15803d" style={{ margin: '0 auto 10px' }} />
-                <h3 style={{ fontSize: 19, fontWeight: 900 }}>Partner Application Submitted!</h3>
-                <p style={{ fontSize: 13, color: '#475569', marginTop: 6, lineHeight: 1.5 }}>
-                  <strong>{partnerRegForm.businessName}</strong> ({partnerRegBizType.toUpperCase()}) has been registered for <strong>{partnerRegForm.city}</strong>.
-                </p>
-                <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-                  <button
-                    type="button"
-                    className="btn btn-green"
-                    style={{ flex: 1, justifyContent: 'center' }}
-                    onClick={() => {
-                      const roleMap = { food: 'food_partner', mart: 'blinkit_partner', print: 'print_partner' };
-                      const emailMap = { food: 'biryani@winkit.app', mart: 'mart@winkit.app', print: 'print@winkit.app' };
-                      selectPartnerVertical(roleMap[partnerRegBizType], emailMap[partnerRegBizType]);
-                      setPartnerModalTab('login');
-                      setPartnerRegDone(false);
-                    }}
-                  >
-                    Sign In Now <ArrowRight size={14} />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handlePartnerModalRegister} style={{ display: 'grid', gap: 10 }}>
-                <div className="cw-partner-verticals">
-                  {[
-                    { id: 'food', label: 'Food Restaurant', icon: UtensilsCrossed, color: '#ea580c', bg: '#fff7ed' },
-                    { id: 'mart', label: 'Mart Dark Store', icon: Store, color: '#15803d', bg: '#f0fdf4' },
-                    { id: 'print', label: 'Print Hub', icon: Printer, color: '#1d4ed8', bg: '#eff6ff' },
-                  ].map((v) => {
-                    const Icon = v.icon;
-                    const active = partnerRegBizType === v.id;
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => setPartnerRegBizType(v.id)}
-                        style={{
-                          border: `1.5px solid ${active ? v.color : '#e2e8f0'}`,
-                          background: active ? v.bg : '#fff',
-                          color: active ? v.color : '#475569',
-                          borderRadius: 10,
-                          padding: '9px 8px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 6,
-                          fontSize: 12,
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Icon size={14} /> {v.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <input
-                    className="input"
-                    placeholder="Business / Store Name *"
-                    value={partnerRegForm.businessName}
-                    onChange={(e) => setPartnerRegForm({ ...partnerRegForm, businessName: e.target.value })}
-                    required
-                  />
-                  <input
-                    className="input"
-                    placeholder="Owner Full Name *"
-                    value={partnerRegForm.ownerName}
-                    onChange={(e) => setPartnerRegForm({ ...partnerRegForm, ownerName: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <input
-                    className="input"
-                    type="email"
-                    placeholder="Business Email *"
-                    value={partnerRegForm.email}
-                    onChange={(e) => setPartnerRegForm({ ...partnerRegForm, email: e.target.value })}
-                    required
-                  />
-                  <input
-                    className="input"
-                    type="tel"
-                    placeholder="Phone Number *"
-                    value={partnerRegForm.phone}
-                    onChange={(e) => setPartnerRegForm({ ...partnerRegForm, phone: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <input
-                    className="input"
-                    placeholder="City / Campus Area"
-                    value={partnerRegForm.city}
-                    onChange={(e) => setPartnerRegForm({ ...partnerRegForm, city: e.target.value })}
-                  />
-                  <input
-                    className="input"
-                    placeholder="GSTIN / FSSAI (Optional)"
-                    value={partnerRegForm.gstOrFssai}
-                    onChange={(e) => setPartnerRegForm({ ...partnerRegForm, gstOrFssai: e.target.value })}
-                  />
-                </div>
-
-                <input
-                  className="input"
-                  placeholder="Settlement UPI ID (e.g. store@okicici)"
-                  value={partnerRegForm.upi}
-                  onChange={(e) => setPartnerRegForm({ ...partnerRegForm, upi: e.target.value })}
-                />
-
-                <button type="submit" disabled={partnerRegBusy} className="btn btn-green" style={{ justifyContent: 'center', padding: '11px 16px' }}>
-                  {partnerRegBusy ? 'Submitting...' : 'Submit Partner Registration'} <ArrowRight size={15} />
-                </button>
-              </form>
-            )}
           </div>
         </div>
       )}
 
       {/* Dynamic UPI QR & Mobile Intent Payment Modal */}
       {showUpiModal && (() => {
-        const upiId = 'ABCONEINTERNATIONALPRIVATELIMITED.eazypay@icici';
-        const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('ABCONE INTERNATIONAL PRIVATE LIMITED')}&am=${grandTotal}&cu=INR&tn=${encodeURIComponent('Winkit Order')}`;
+        const upiId = sdui?.pricing_rules?.merchantUpiId || 'ABCONEINTERNATIONALPRIVATELIMITED.eazypay@icici';
+        const upiName = sdui?.pricing_rules?.merchantUpiName || 'ABCONE INTERNATIONAL PRIVATE LIMITED';
+        const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}&am=${grandTotal}&cu=INR&tn=${encodeURIComponent('Winkit Order')}`;
         return (
           <div className="modal-bg" style={{ zIndex: 120 }} onClick={() => setShowUpiModal(false)}>
             <div className="card cw-auth-modal" style={{ width: 430 }} onClick={(e) => e.stopPropagation()}>
@@ -2620,7 +2473,7 @@ export default function CustomerStorefront({ onOpenPartnerPortal, onPartnerLogin
         </div>
       )}
 
-      {toastMsg && <div className="toast">{toastMsg}</div>}
+      <ModernToast message={toastMsg} onClose={() => setToastMsg('')} />
     </div>
   );
 }

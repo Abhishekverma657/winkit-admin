@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { API_BASE } from '../utils/realtimeOrders';
-import { X, UploadCloud, Plus, Trash2, Image as ImageIcon, CheckCircle2 } from 'lucide-react';
+import { X, UploadCloud, Plus, Trash2, Image as ImageIcon, CheckCircle2, Film, Link2 } from 'lucide-react';
+import { Spinner } from './UiFeedback';
 
 export default function ProductUploadModal({ mode = 'food', initialData = null, onClose, onSave }) {
   const activeMode = initialData?.verticalType || mode;
@@ -17,7 +18,17 @@ export default function ProductUploadModal({ mode = 'food', initialData = null, 
   const [brand, setBrand] = useState(initialData?.brand || (isPrint ? 'Winkit Print' : ''));
   const [description, setDescription] = useState(initialData?.description || '');
   const [imageUrl, setImageUrl] = useState(initialData?.imageUrl || '');
-  const [imageInfo, setImageInfo] = useState('');
+  const [galleryImages, setGalleryImages] = useState(() => {
+    const arr = Array.isArray(initialData?.galleryImages) ? initialData.galleryImages.filter(Boolean) : [];
+    return arr;
+  });
+  const [videoUrl, setVideoUrl] = useState(initialData?.videoUrl || '');
+  const [mediaInfo, setMediaInfo] = useState('');
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [showUrlBar, setShowUrlBar] = useState(false);
+  const [urlInput, setUrlInput] = useState('');
+  const [urlKind, setUrlKind] = useState('image');
+  const [saving, setSaving] = useState(false);
   const [dietary, setDietary] = useState(initialData?.veg === false ? 'Non-Veg' : 'Veg');
   const [spiceLevel, setSpiceLevel] = useState(initialData?.spiceLevel || 'Medium');
   const [mrp, setMrp] = useState(initialData?.mrp || (isPrint ? 60 : 299));
@@ -46,58 +57,121 @@ export default function ProductUploadModal({ mode = 'food', initialData = null, 
 
   const discountPct = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
-  const handleFileSelect = async (file) => {
-    if (!file) return;
-    setImageInfo('Uploading photo to cloud...');
-    setImageUrl(URL.createObjectURL(file));
+  const uploadSingleFile = async (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
       const res = await fetch(`${API_BASE}/api/v1/upload`, { method: 'POST', body: fd });
       const data = await res.json();
-      if (res.ok && data.ok) {
-        setImageUrl(data.url);
-        setImageInfo(`Photo uploaded: ${file.name}`);
-      } else {
-        setImageInfo(`Preview only (${data.error || 'upload failed'})`);
+      if (res.ok && data.ok && data.url) return data.url;
+    } catch (_) {}
+    return URL.createObjectURL(file);
+  };
+
+  const handleMediaFiles = async (fileList) => {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    setUploadingMedia(true);
+    setMediaInfo(`Uploading ${files.length} file${files.length > 1 ? 's' : ''}...`);
+    try {
+      let addedImgs = 0;
+      let addedVid = false;
+      for (const file of files) {
+        const uploadedUrl = await uploadSingleFile(file);
+        if (file.type.startsWith('video/')) {
+          setVideoUrl(uploadedUrl);
+          addedVid = true;
+        } else {
+          setImageUrl((prevCover) => {
+            if (!prevCover) return uploadedUrl;
+            setGalleryImages((prevGal) => (prevGal.includes(uploadedUrl) ? prevGal : [...prevGal, uploadedUrl]));
+            return prevCover;
+          });
+          addedImgs += 1;
+        }
       }
-    } catch (_) {
-      setImageInfo('Local preview (server offline)');
+      const parts = [];
+      if (addedImgs) parts.push(`${addedImgs} image${addedImgs > 1 ? 's' : ''}`);
+      if (addedVid) parts.push('1 video');
+      setMediaInfo(`Added ${parts.join(' & ')}`);
+    } finally {
+      setUploadingMedia(false);
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleAddUrl = () => {
+    const clean = urlInput.trim();
+    if (!clean) return;
+    if (urlKind === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(clean)) {
+      setVideoUrl(clean);
+      setMediaInfo('Video URL added');
+    } else {
+      if (!imageUrl) {
+        setImageUrl(clean);
+      } else {
+        setGalleryImages((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+      }
+      setMediaInfo('Image URL added');
+    }
+    setUrlInput('');
+    setShowUrlBar(false);
+  };
+
+  const allImages = [imageUrl, ...galleryImages].filter(Boolean);
+
+  const removeImageAt = (idx) => {
+    const next = allImages.filter((_, i) => i !== idx);
+    setImageUrl(next[0] || '');
+    setGalleryImages(next.slice(1));
+  };
+
+  const setAsCover = (idx) => {
+    if (idx === 0) return;
+    const chosen = allImages[idx];
+    const rest = allImages.filter((_, i) => i !== idx);
+    setImageUrl(chosen);
+    setGalleryImages(rest);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
-    onSave({
-      id: initialData?.id || `item_${Date.now()}`,
-      name: title.trim(),
-      title: title.trim(),
-      category,
-      subTab: category,
-      subCategory: subCategory.trim(),
-      brand: brand.trim(),
-      description,
-      imageUrl,
-      veg: dietary === 'Veg',
-      dietary,
-      spiceLevel,
-      mrp: Number(mrp),
-      price: Number(price),
-      gst: Number(gst),
-      prepOrShelf,
-      paperGsm,
-      stock: Number(stock),
-      sku,
-      weight: variants[0]?.label || '1 pc',
-      variants: variants.map((v) => `${v.label} ₹${v.price}`).join(' • '),
-      addons: addons.map((a) => `${a.name} (+₹${a.price})`).join(', ') || 'None',
-      variantsList: variants,
-      addonsList: addons,
-      verticalType: activeMode,
-      inStock: true,
-      active: true,
-    });
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    try {
+      await onSave({
+        id: initialData?.id || `item_${Date.now()}`,
+        name: title.trim(),
+        title: title.trim(),
+        category,
+        subTab: category,
+        subCategory: subCategory.trim(),
+        brand: brand.trim(),
+        description,
+        imageUrl,
+        galleryImages,
+        videoUrl: videoUrl.trim(),
+        veg: dietary === 'Veg',
+        dietary,
+        spiceLevel,
+        mrp: Number(mrp),
+        price: Number(price),
+        gst: Number(gst),
+        prepOrShelf,
+        paperGsm,
+        stock: Number(stock),
+        sku,
+        weight: variants[0]?.label || '1 pc',
+        variants: variants.map((v) => `${v.label} ₹${v.price}`).join(' • '),
+        addons: addons.map((a) => `${a.name} (+₹${a.price})`).join(', ') || 'None',
+        variantsList: variants,
+        addonsList: addons,
+        verticalType: activeMode,
+        inStock: true,
+        active: true,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -107,45 +181,195 @@ export default function ProductUploadModal({ mode = 'food', initialData = null, 
         className="card"
         style={{ width: 760, maxWidth: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 24 }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 14, borderBottom: '1px solid #e5e7eb', marginBottom: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 16, borderBottom: '1px solid #e2e8f0', marginBottom: 16 }}>
           <div>
-            <h2 style={{ fontSize: 19, fontWeight: 900 }}>
+            <h2 style={{ fontSize: 18, fontWeight: 600, color: '#0f172a', margin: 0 }}>
               {isFood
                 ? 'Add / Edit Restaurant Dish'
                 : isPrint
-                ? 'Add / Edit Print Template or Activity Sheet'
-                : 'Add / Edit Mart Catalog Product'}
+                ? 'Add / Edit Print Template'
+                : 'Add / Edit Mart Product'}
             </h2>
-            <p style={{ fontSize: 12, color: '#6b7280' }}>
-              Standard Format: Square 1:1 Image (800×800px, JPG/PNG/WebP, &lt;2MB) • Sub-Category is optional/custom
+            <p style={{ fontSize: 12.5, color: '#64748b', marginTop: 4 }}>
+              Upload multiple 1:1 photos or a short product video in one place
             </p>
           </div>
           <button type="button" className="btn" onClick={onClose}><X size={16} /></button>
         </div>
 
-        {/* Section 1: Image Upload */}
-        <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 16, marginBottom: 18, alignItems: 'center' }}>
-          <div style={{ width: 150, height: 150, borderRadius: 14, border: '1px solid #e5e7eb', background: '#f8fafc', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {imageUrl ? (
-              <img src={imageUrl} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: 11.5, padding: 10 }}>
-                <ImageIcon size={28} style={{ marginBottom: 6 }} />
-                <div>1:1 Square Preview</div>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, border: '2px dashed #93c5fd', borderRadius: 12, background: '#eff6ff', cursor: 'pointer', fontWeight: 800, fontSize: 13, color: '#1d4ed8', marginBottom: 10 }}>
-              <UploadCloud size={18} /> Upload {isPrint ? 'Template Preview' : 'Product Photo'} (JPG / PNG / WebP • Max 2MB)
-              <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={(e) => handleFileSelect(e.target.files?.[0])} />
-            </label>
-            <input className="input" placeholder="Or paste Image URL (https://...)" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
-            <div style={{ fontSize: 11.5, color: imageInfo ? '#15803d' : '#6b7280', marginTop: 6, fontWeight: 600 }}>
-              {imageInfo || 'Tip: Clean 800×800px photo with no watermarks.'}
+        {/* Section 1: Unified Media Uploader (Multiple Images + Video) */}
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            handleMediaFiles(e.dataTransfer?.files);
+          }}
+          style={{
+            background: '#f8fafc',
+            border: '1px solid #e2e8f0',
+            borderRadius: 12,
+            padding: 16,
+            marginBottom: 20,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>
+              Media Gallery ({allImages.length} {allImages.length === 1 ? 'photo' : 'photos'}{videoUrl ? ' + 1 video' : ''})
+            </div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <button
+                type="button"
+                className="btn"
+                style={{ fontSize: 12, padding: '6px 10px' }}
+                onClick={() => setShowUrlBar((v) => !v)}
+              >
+                <Link2 size={13} /> Paste URL
+              </button>
+              <label className="btn btn-primary" style={{ fontSize: 12, padding: '6px 12px', cursor: 'pointer' }}>
+                {uploadingMedia ? <Spinner size={13} /> : <UploadCloud size={14} />}
+                {uploadingMedia ? 'Uploading...' : 'Add Photos / Video'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,video/mp4,video/webm"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    handleMediaFiles(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
             </div>
           </div>
+
+          {showUrlBar && (
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+              <select className="select" style={{ width: 110, fontSize: 12 }} value={urlKind} onChange={(e) => setUrlKind(e.target.value)}>
+                <option value="image">Image URL</option>
+                <option value="video">Video URL</option>
+              </select>
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 200, fontSize: 12.5 }}
+                placeholder={urlKind === 'video' ? 'https://.../product.mp4' : 'https://.../photo.jpg'}
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+              />
+              <button type="button" className="btn btn-green" style={{ fontSize: 12 }} onClick={handleAddUrl}>
+                Add
+              </button>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            {allImages.map((src, idx) => (
+              <div
+                key={`${src}-${idx}`}
+                style={{
+                  position: 'relative',
+                  width: 84,
+                  height: 84,
+                  borderRadius: 10,
+                  overflow: 'hidden',
+                  border: idx === 0 ? '2px solid #0f172a' : '1px solid #cbd5e1',
+                  background: '#fff',
+                }}
+              >
+                <img src={src} alt={`Media ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                {idx === 0 ? (
+                  <span style={{ position: 'absolute', bottom: 4, left: 4, background: '#0f172a', color: '#fff', fontSize: 9.5, fontWeight: 600, padding: '1px 6px', borderRadius: 4 }}>
+                    Cover
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAsCover(idx)}
+                    style={{ position: 'absolute', bottom: 4, left: 4, background: 'rgba(15,23,42,0.75)', color: '#fff', fontSize: 9.5, border: 'none', padding: '1px 5px', borderRadius: 4, cursor: 'pointer' }}
+                  >
+                    Set Cover
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeImageAt(idx)}
+                  aria-label="Remove image"
+                  style={{ position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 999, border: 'none', background: 'rgba(15,23,42,0.75)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            ))}
+
+            {videoUrl && (
+              <div
+                style={{
+                  position: 'relative',
+                  width: 84,
+                  height: 84,
+                  borderRadius: 10,
+                  overflow: 'hidden',
+                  border: '1px solid #cbd5e1',
+                  background: '#0f172a',
+                  color: '#fff',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  fontSize: 10.5,
+                  fontWeight: 500,
+                }}
+              >
+                <Film size={20} />
+                <span>Video</span>
+                <button
+                  type="button"
+                  onClick={() => setVideoUrl('')}
+                  aria-label="Remove video"
+                  style={{ position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 999, border: 'none', background: 'rgba(255,255,255,0.2)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            )}
+
+            <label
+              style={{
+                width: allImages.length === 0 && !videoUrl ? '100%' : 84,
+                height: 84,
+                borderRadius: 10,
+                border: '1px dashed #94a3b8',
+                background: '#fff',
+                display: 'flex',
+                flexDirection: allImages.length === 0 && !videoUrl ? 'row' : 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+                cursor: 'pointer',
+                color: '#475569',
+                fontSize: 12,
+                fontWeight: 500,
+                padding: '0 12px',
+              }}
+            >
+              {uploadingMedia ? <Spinner size={18} /> : <ImageIcon size={18} />}
+              <span>{allImages.length === 0 && !videoUrl ? 'Drop or select photos & MP4 video (multi-select supported)' : 'Add more'}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,video/mp4,video/webm"
+                multiple
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  handleMediaFiles(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+
+          {mediaInfo && (
+            <div style={{ fontSize: 11.5, color: '#15803d', marginTop: 8, fontWeight: 500 }}>{mediaInfo}</div>
+          )}
         </div>
 
         {/* Section 2: Basic Details + Optional/Custom Sub-Category */}
@@ -297,9 +521,10 @@ export default function ProductUploadModal({ mode = 'food', initialData = null, 
         )}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn btn-green">
-            <CheckCircle2 size={16} /> Save & Publish
+          <button type="button" className="btn" disabled={saving || uploadingMedia} onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn btn-green" disabled={saving || uploadingMedia}>
+            {saving ? <Spinner size={15} /> : <CheckCircle2 size={16} />}
+            {saving ? 'Submitting...' : uploadingMedia ? 'Uploading media...' : 'Save & Submit'}
           </button>
         </div>
       </form>

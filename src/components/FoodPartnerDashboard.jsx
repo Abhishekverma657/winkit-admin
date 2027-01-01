@@ -4,6 +4,9 @@ import {
   LogOut, Menu, X, Plus, CheckCircle2, Clock, PackageCheck, TrendingUp
 } from 'lucide-react';
 import ProductUploadModal from './ProductUploadModal';
+import PartnerOffersPanel from './PartnerOffersPanel';
+import PartnerReviewsPanel from './PartnerReviewsPanel';
+import { ConfirmDialog, ModernToast, SidebarBrand, Spinner, TableToolbar, useSidebarCollapse } from './UiFeedback';
 import LiveAnalyticsBoard, { LiveSettlementBoard } from './AnalyticsCharts';
 import {
   API_BASE,
@@ -13,6 +16,7 @@ import {
   showOrderWebNotification,
   unlockAlertsAndNotifications,
   subscribeOrderEvents,
+  subscribeListingEvents,
   patchOrderStatus,
 } from '../utils/realtimeOrders';
 
@@ -28,14 +32,26 @@ const TABS = [
 export default function FoodPartnerDashboard({ user, onLogout }) {
   const [tab, setTab] = useState('kot');
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [sidebarCollapsed, toggleSidebar] = useSidebarCollapse();
   const [storeOpen, setStoreOpen] = useState(true);
-  const [showOfferModal, setShowOfferModal] = useState(false);
-  const [editingOfferId, setEditingOfferId] = useState(null);
-  const [offerForm, setOfferForm] = useState({ title: '', minOrder: 249, active: true });
   const [prepMins, setPrepMins] = useState(18);
   const [toast, setToast] = useState('');
   const [showDishModal, setShowDishModal] = useState(false);
   const [editingDish, setEditingDish] = useState(null);
+  const [confirmDeleteDish, setConfirmDeleteDish] = useState(null);
+  const [deletingDish, setDeletingDish] = useState(false);
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [replyingId, setReplyingId] = useState('');
+  const [savingKitchen, setSavingKitchen] = useState(false);
+  const [togglingKitchen, setTogglingKitchen] = useState(false);
+  const [kotSearch, setKotSearch] = useState('');
+  const [kotStatusFilter, setKotStatusFilter] = useState('all');
+  const [menuSearch, setMenuSearch] = useState('');
+  const [menuCategoryFilter, setMenuCategoryFilter] = useState('all');
+  const [menuApprovalFilter, setMenuApprovalFilter] = useState('all');
+  const storeId = user.storeId || 'st_biryani';
 
   const notify = (msg) => {
     setToast(msg);
@@ -100,7 +116,7 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
   const [menu, setMenu] = useState([]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/v1/catalog?verticalType=food`)
+    fetch(`${API_BASE}/api/v1/catalog?verticalType=food&includeUnapproved=true`)
       .then((r) => r.json())
       .then((d) => {
         if (d.ok && Array.isArray(d.items)) {
@@ -113,20 +129,36 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
         }
       })
       .catch(() => {});
+    return subscribeListingEvents({
+      onListingUpdated: ({ item }) => {
+        if (!item || item.verticalType !== 'food') return;
+        setMenu((prev) => prev.map((x) => ((x.id === item.itemId || x.itemId === item.itemId) ? { ...x, approvalStatus: item.approvalStatus, rejectionReason: item.rejectionReason } : x)));
+        notify(item.approvalStatus === 'approved' ? `✅ ${item.name} approved & live!` : `❌ ${item.name} rejected: ${item.rejectionReason}`);
+      },
+    });
   }, []);
 
-  const [offers, setOffers] = useState([
-    { id: 'o1', title: '50% OFF up to ₹100', minOrder: 199, active: true },
-    { id: 'o2', title: 'Free Gulab Jamun above ₹399', minOrder: 399, active: true },
-  ]);
-
-  const [reviews, setReviews] = useState([
-    { id: 'r1', customer: 'Neha G.', rating: 5, comment: 'Authentic dum flavor and hot delivery in 20 mins!', reply: '' },
-    { id: 'r2', customer: 'Rohan P.', rating: 4, comment: 'Portion size is great, raita was super fresh.', reply: 'Thank you Rohan! See you again.' },
-  ]);
+  useEffect(() => {
+    setReviewsLoading(true);
+    Promise.all([
+      fetch(`${API_BASE}/api/v1/reviews?storeId=${encodeURIComponent(storeId)}`).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/v1/stores`).then((r) => r.json()).catch(() => null),
+    ]).then(([revRes, stRes]) => {
+      if (revRes?.ok && Array.isArray(revRes.reviews)) setReviews(revRes.reviews);
+      if (stRes?.ok && Array.isArray(stRes.stores)) {
+        const myStore = stRes.stores.find((s) => s.storeId === storeId);
+        if (myStore) {
+          setStoreOpen(myStore.isOpen !== false);
+          const parsedEta = parseInt(String(myStore.eta || '18'), 10);
+          if (!Number.isNaN(parsedEta) && parsedEta > 0) setPrepMins(parsedEta);
+        }
+      }
+      setReviewsLoading(false);
+    });
+  }, [storeId]);
 
   return (
-    <div className="layout">
+    <div className={`layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <header className="mobile-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <img src="/winkit_logo.png" alt="Winkit" style={{ height: 28 }} />
@@ -137,24 +169,20 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
         </button>
       </header>
 
-      <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px 16px', borderBottom: '1px solid #1e293b', marginBottom: 10 }}>
-          <div style={{ background: '#ffffff', padding: '4px 10px', borderRadius: 10, display: 'inline-flex' }}>
-            <img src="/winkit_logo.png" alt="Winkit" style={{ height: 26 }} />
-          </div>
-          <span className="pill" style={{ background: 'rgba(226,55,68,0.22)', color: '#fda4af' }}>FOOD RESTO</span>
-        </div>
+      <aside className={`sidebar ${mobileMenu ? 'open' : ''} ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        <SidebarBrand collapsed={sidebarCollapsed} onToggle={toggleSidebar} badge="FOOD" badgeBg="rgba(226,55,68,0.22)" badgeColor="#fda4af" />
 
         {TABS.map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.id} className={`nav-btn ${tab === t.id ? 'active' : ''}`} onClick={() => { setTab(t.id); setMobileMenu(false); }}>
-              <Icon size={17} /> {t.label}
+            <button key={t.id} title={t.label} className={`nav-btn ${tab === t.id ? 'active' : ''}`} onClick={() => { setTab(t.id); setMobileMenu(false); }}>
+              <Icon size={17} style={{ flexShrink: 0 }} />
+              <span className="sidebar-hide-collapsed" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label}</span>
             </button>
           );
         })}
 
-        <div style={{ marginTop: 'auto', padding: 12, background: '#1e293b', borderRadius: 12, border: '1px solid #334155', fontSize: 12, color: '#e2e8f0' }}>
+        <div className="sidebar-hide-collapsed" style={{ marginTop: 'auto', padding: 12, background: '#1e293b', borderRadius: 12, border: '1px solid #334155', fontSize: 12, color: '#e2e8f0' }}>
           <strong>{user.name}</strong>
           <div style={{ color: '#94a3b8', fontSize: 11 }}>{user.email} • 4.5★</div>
           <button onClick={onLogout} style={{ marginTop: 10, width: '100%', padding: '7px 10px', borderRadius: 8, border: 'none', background: '#334155', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
@@ -173,8 +201,27 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
             <button className="btn" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #f59e0b' }} onClick={async () => { const p = await unlockAlertsAndNotifications(); notify(p === 'granted' ? '🔔 Sound & Desktop Alerts Enabled!' : `Alert sound unlocked (${p})`); }}>
               🔔 Enable Sound &amp; Alerts
             </button>
-            <button className={`btn ${storeOpen ? 'btn-green' : 'btn-primary'}`} onClick={() => { setStoreOpen(!storeOpen); notify(`Kitchen is now ${!storeOpen ? 'OPEN' : 'OFFLINE'}`); }}>
-              {storeOpen ? '🟢 Kitchen ONLINE' : '🔴 Kitchen OFFLINE'}
+            <button
+              className={`btn ${storeOpen ? 'btn-green' : 'btn-primary'}`}
+              disabled={togglingKitchen}
+              onClick={async () => {
+                const nextOpen = !storeOpen;
+                setTogglingKitchen(true);
+                try {
+                  await fetch(`${API_BASE}/api/v1/stores/${encodeURIComponent(storeId)}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ isOpen: nextOpen }),
+                  }).catch(() => {});
+                  setStoreOpen(nextOpen);
+                  notify(`Kitchen is now ${nextOpen ? 'OPEN' : 'OFFLINE'}`);
+                } finally {
+                  setTogglingKitchen(false);
+                }
+              }}
+            >
+              {togglingKitchen && <Spinner size={14} />}
+              {storeOpen ? 'Kitchen ONLINE' : 'Kitchen OFFLINE'}
             </button>
           </div>
         </div>
@@ -202,22 +249,46 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
               </div>
             ))}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ fontWeight: 800 }}>Kitchen KOT Order Queue</h3>
+              <h3 style={{ fontWeight: 600 }}>Kitchen KOT Order Queue</h3>
               <span className="pill pill-blue">{orders.length} orders</span>
             </div>
-            <table>
-              <thead>
-                <tr>
-                  <th>ORDER</th>
-                  <th>CUSTOMER</th>
-                  <th>DISHES</th>
-                  <th>TOTAL</th>
-                  <th>STATUS</th>
-                  <th>ACTION</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((o) => (
+            {(() => {
+              const filteredKot = orders.filter((o) => {
+                if (kotStatusFilter !== 'all' && o.status !== kotStatusFilter) return false;
+                const q = kotSearch.trim().toLowerCase();
+                if (!q) return true;
+                return (o.id || '').toLowerCase().includes(q) || (o.customer || '').toLowerCase().includes(q) || (o.itemsSummary || '').toLowerCase().includes(q);
+              });
+              const statuses = Array.from(new Set(orders.map((o) => o.status).filter(Boolean)));
+              return (
+                <>
+                  <TableToolbar
+                    search={kotSearch}
+                    onSearch={setKotSearch}
+                    searchPlaceholder="Search order, customer, dish..."
+                    totalCount={orders.length}
+                    filteredCount={filteredKot.length}
+                    filters={[
+                      {
+                        value: kotStatusFilter,
+                        onChange: setKotStatusFilter,
+                        options: [{ value: 'all', label: 'All Statuses' }, ...statuses.map((s) => ({ value: s, label: s }))],
+                      },
+                    ]}
+                  />
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>ORDER</th>
+                        <th>CUSTOMER</th>
+                        <th>DISHES</th>
+                        <th>TOTAL</th>
+                        <th>STATUS</th>
+                        <th>ACTION</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredKot.map((o) => (
                   <tr key={o.id}>
                     <td>
                       <strong>{o.id}</strong>
@@ -270,31 +341,82 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
                 )}
               </tbody>
             </table>
+                </>
+              );
+            })()}
           </div>
         )}
 
-        {tab === 'menu' && (
+        {tab === 'menu' && (() => {
+          const cats = Array.from(new Set(menu.map((m) => m.category).filter(Boolean)));
+          const filteredMenu = menu.filter((m) => {
+            if (menuCategoryFilter !== 'all' && m.category !== menuCategoryFilter) return false;
+            if (menuApprovalFilter !== 'all' && (m.approvalStatus || 'approved') !== menuApprovalFilter) return false;
+            const q = menuSearch.trim().toLowerCase();
+            if (!q) return true;
+            return (m.name || '').toLowerCase().includes(q) || (m.category || '').toLowerCase().includes(q);
+          });
+          return (
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ fontWeight: 800 }}>Zomato Menu, Variants & Add-ons</h3>
+              <h3 style={{ fontWeight: 600 }}>Zomato Menu, Variants &amp; Add-ons</h3>
               <button className="btn btn-primary" onClick={() => { setEditingDish(null); setShowDishModal(true); }}><Plus size={15} /> Add Dish</button>
             </div>
+            <TableToolbar
+              search={menuSearch}
+              onSearch={setMenuSearch}
+              searchPlaceholder="Search dish or category..."
+              totalCount={menu.length}
+              filteredCount={filteredMenu.length}
+              filters={[
+                {
+                  value: menuCategoryFilter,
+                  onChange: setMenuCategoryFilter,
+                  options: [{ value: 'all', label: 'All Categories' }, ...cats.map((c) => ({ value: c, label: c }))],
+                },
+                {
+                  value: menuApprovalFilter,
+                  onChange: setMenuApprovalFilter,
+                  options: [
+                    { value: 'all', label: 'All Approvals' },
+                    { value: 'approved', label: 'Live' },
+                    { value: 'pending', label: 'Pending Review' },
+                    { value: 'rejected', label: 'Rejected' },
+                  ],
+                },
+              ]}
+            />
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Dish</th><th>Category</th><th>Variants & Add-ons</th><th>Price</th><th>Stock</th></tr></thead>
+                <thead><tr><th>Dish</th><th>Category</th><th>Variants & Add-ons</th><th>Price</th><th>Approval</th><th>Stock</th></tr></thead>
                 <tbody>
-                  {menu.map((m) => (
+                  {filteredMenu.map((m) => (
                     <tr key={m.id}>
                       <td><div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>{m.imageUrl && <img src={m.imageUrl} alt={m.name} style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover' }} />}<strong>{m.veg ? '🟢' : '🔺'} {m.name}</strong></div></td>
                       <td>{m.category}</td>
                       <td style={{ fontSize: 12, color: '#6b7280' }}>{m.variants}<br />Add-ons: {m.addons}</td>
                       <td><strong>₹{m.price}</strong></td>
                       <td>
+                        <span className={`pill ${m.approvalStatus === 'pending' ? 'pill-amber' : m.approvalStatus === 'rejected' ? 'pill-red' : 'pill-green'}`}>
+                          {m.approvalStatus === 'pending' ? 'Pending Review' : m.approvalStatus === 'rejected' ? 'Rejected' : 'Live'}
+                        </span>
+                        {m.approvalStatus === 'rejected' && m.rejectionReason && (
+                          <div style={{ fontSize: 10.5, color: '#dc2626', marginTop: 2 }}>{m.rejectionReason}</div>
+                        )}
+                      </td>
+                      <td>
                         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                           <button className={`pill ${m.inStock ? 'pill-green' : 'pill-red'}`} style={{ cursor: 'pointer', border: 'none' }} onClick={() => setMenu((p) => p.map((x) => (x.id === m.id ? { ...x, inStock: !x.inStock } : x)))}>
                             {m.inStock ? `In Stock (${m.stock ?? 100})` : `Out of Stock (${m.stock ?? 0})`}
                           </button>
                           <button className="btn" style={{ padding: '4px 9px', fontSize: 11.5 }} onClick={() => { setEditingDish(m); setShowDishModal(true); }}>Edit</button>
+                          <button
+                            className="btn"
+                            style={{ padding: '4px 9px', fontSize: 11.5, background: '#fee2e2', color: '#dc2626' }}
+                            onClick={() => setConfirmDeleteDish(m)}
+                          >
+                            Delete
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -303,25 +425,17 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
               </table>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {tab === 'offers' && (
-          <div className="card" style={{ maxWidth: 660 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ fontWeight: 800 }}>Restaurant Offers</h3>
-              <button className="btn btn-green" onClick={() => { setEditingOfferId(null); setOfferForm({ title: '', minOrder: 249, active: true }); setShowOfferModal(true); }}><Plus size={14} /> Add Offer</button>
-            </div>
-            {offers.map((of) => (
-              <div key={of.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid #f3f4f6', gap: 8 }}>
-                <div><strong>{of.title}</strong><div style={{ fontSize: 12, color: '#6b7280' }}>Min Order ₹{of.minOrder}</div></div>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <button className={`pill ${of.active ? 'pill-green' : 'pill-red'}`} style={{ cursor: 'pointer', border: 'none' }} onClick={() => setOffers((p) => p.map((x) => (x.id === of.id ? { ...x, active: !x.active } : x)))}>{of.active ? 'Live' : 'Paused'}</button>
-                  <button className="btn" style={{ padding: '4px 8px', fontSize: 11.5 }} onClick={() => { setEditingOfferId(of.id); setOfferForm({ title: of.title, minOrder: of.minOrder, active: of.active }); setShowOfferModal(true); }}>Edit</button>
-                  <button className="btn" style={{ padding: '4px 8px', fontSize: 11.5, background: '#fee2e2', color: '#dc2626' }} onClick={() => { setOffers((p) => p.filter((x) => x.id !== of.id)); notify('Offer removed'); }}>✕</button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <PartnerOffersPanel
+            verticalType="food"
+            storeId={user.storeId || 'st_biryani'}
+            storeName={user.storeName || user.name || 'Restaurant'}
+            catalogItems={menu}
+            onNotify={notify}
+          />
         )}
 
         {tab === 'payouts' && (
@@ -330,21 +444,31 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
 
         {tab === 'reviews' && (
           <div className="grid-2">
+            <PartnerReviewsPanel storeId={storeId} vertical="Food" onNotify={notify} />
             <div className="card">
-              <h3 style={{ fontWeight: 800, marginBottom: 12 }}>Customer Reviews</h3>
-              {reviews.map((r) => (
-                <div key={r.id} style={{ padding: 12, border: '1px solid #e5e7eb', borderRadius: 12, marginBottom: 10 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><strong>{r.customer}</strong><span className="pill pill-green">{r.rating} ★</span></div>
-                  <p style={{ fontSize: 13, margin: '6px 0' }}>{r.comment}</p>
-                  {r.reply ? <div style={{ fontSize: 12, color: '#15803d', fontWeight: 700 }}>Reply: {r.reply}</div> : <button className="btn" onClick={() => { setReviews((p) => p.map((x) => (x.id === r.id ? { ...x, reply: 'Thank you for ordering!' } : x))); notify('Reply posted!'); }}>Send Reply</button>}
-                </div>
-              ))}
-            </div>
-            <div className="card">
-              <h3 style={{ fontWeight: 800, marginBottom: 12 }}>Kitchen Settings</h3>
-              <label style={{ fontSize: 12, fontWeight: 700 }}>Default Prep Time (mins)</label>
-              <input type="number" className="input" style={{ marginTop: 6, marginBottom: 14 }} value={prepMins} onChange={(e) => setPrepMins(Number(e.target.value))} />
-              <button className="btn btn-green" onClick={() => notify('Saved!')}>Save Settings</button>
+              <h3 style={{ fontWeight: 700, marginBottom: 12 }}>Kitchen Settings</h3>
+              <label style={{ fontSize: 12, fontWeight: 600 }}>Default Prep Time (mins)</label>
+              <input type="number" className="input" style={{ marginTop: 6, marginBottom: 14 }} min={5} max={120} value={prepMins} onChange={(e) => setPrepMins(Number(e.target.value))} />
+              <button
+                className="btn btn-green"
+                disabled={savingKitchen}
+                onClick={async () => {
+                  setSavingKitchen(true);
+                  try {
+                    await fetch(`${API_BASE}/api/v1/stores/${encodeURIComponent(storeId)}`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ eta: `${prepMins} mins` }),
+                    }).catch(() => {});
+                    notify(`Kitchen prep time saved (${prepMins} mins)`);
+                  } finally {
+                    setSavingKitchen(false);
+                  }
+                }}
+              >
+                {savingKitchen && <Spinner size={14} />}
+                {savingKitchen ? 'Saving...' : 'Save Settings'}
+              </button>
             </div>
           </div>
         )}
@@ -356,62 +480,69 @@ export default function FoodPartnerDashboard({ user, onLogout }) {
           initialData={editingDish}
           onClose={() => { setShowDishModal(false); setEditingDish(null); }}
           onSave={async (saved) => {
-            setMenu((p) => (editingDish ? p.map((x) => (x.id === editingDish.id ? saved : x)) : [saved, ...p]));
-            await fetch(`${API_BASE}/api/v1/catalog`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ ...saved, storeId: user.storeId || 'st_biryani', verticalType: 'food' }),
-            }).catch(() => {});
-            notify(`${saved.name} saved!`);
+            try {
+              const res = await fetch(`${API_BASE}/api/v1/catalog`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  ...saved,
+                  storeId: user.storeId || 'st_biryani',
+                  verticalType: 'food',
+                  submittedByRole: user.role || 'food_partner',
+                  submittedBy: {
+                    partnerName: user.name || 'Food Partner',
+                    partnerEmail: user.email || '',
+                    storeId: user.storeId || 'st_biryani',
+                    storeName: user.storeName || user.name || 'Kitchen',
+                    role: user.role || 'food_partner',
+                  },
+                }),
+              });
+              const d = await res.json();
+              const raw = d?.item || {};
+              const item = {
+                ...saved,
+                ...raw,
+                id: raw.itemId || saved.id,
+                approvalStatus: raw.approvalStatus || 'pending',
+                variants: Array.isArray(raw.variants) ? raw.variants.map((v) => `${v.label} ₹${v.price}`).join(' • ') : saved.variants,
+                addons: Array.isArray(raw.addons) ? (raw.addons.map((a) => `${a.name} (+₹${a.price})`).join(', ') || 'None') : saved.addons,
+              };
+              setMenu((p) => (editingDish ? p.map((x) => (x.id === editingDish.id ? item : x)) : [item, ...p]));
+              notify(`${saved.name} submitted for Super Admin approval!`);
+            } catch (_) {
+              setMenu((p) => (editingDish ? p.map((x) => (x.id === editingDish.id ? saved : x)) : [{ ...saved, approvalStatus: 'pending' }, ...p]));
+              notify(`${saved.name} saved locally!`);
+            }
             setShowDishModal(false);
             setEditingDish(null);
           }}
         />
       )}
 
-      {showOfferModal && (
-        <div className="modal-bg" onClick={() => setShowOfferModal(false)}>
-          <form
-            className="card"
-            style={{ width: 420, maxWidth: '95vw' }}
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!offerForm.title.trim()) return;
-              if (editingOfferId) {
-                setOffers((p) => p.map((x) => (x.id === editingOfferId ? { ...x, ...offerForm } : x)));
-                notify('Offer updated!');
-              } else {
-                setOffers((p) => [{ id: `o_${Date.now()}`, ...offerForm }, ...p]);
-                notify('Offer created!');
-              }
-              setShowOfferModal(false);
-            }}
-          >
-            <h3 style={{ fontWeight: 900, marginBottom: 12 }}>{editingOfferId ? 'Edit Restaurant Offer' : 'Create Restaurant Offer'}</h3>
-            <div style={{ display: 'grid', gap: 10 }}>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 700 }}>Offer Title *</label>
-                <input className="input" required placeholder="e.g. FLAT ₹100 OFF above ₹399" value={offerForm.title} onChange={(e) => setOfferForm({ ...offerForm, title: e.target.value })} />
-              </div>
-              <div>
-                <label style={{ fontSize: 12, fontWeight: 700 }}>Min Order Value (₹)</label>
-                <input type="number" className="input" min={0} value={offerForm.minOrder} onChange={(e) => setOfferForm({ ...offerForm, minOrder: Number(e.target.value) })} />
-              </div>
-              <label style={{ fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <input type="checkbox" checked={offerForm.active} onChange={(e) => setOfferForm({ ...offerForm, active: e.target.checked })} />
-                Offer is Live
-              </label>
-              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                <button type="submit" className="btn btn-green" style={{ flex: 1 }}>{editingOfferId ? 'Save Offer' : 'Create Offer'}</button>
-                <button type="button" className="btn" onClick={() => setShowOfferModal(false)}>Cancel</button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
+      <ConfirmDialog
+        open={!!confirmDeleteDish}
+        title="Delete Dish"
+        message={confirmDeleteDish ? `Remove "${confirmDeleteDish.name}" from your restaurant menu?` : ''}
+        confirmLabel="Delete Dish"
+        busy={deletingDish}
+        onCancel={() => setConfirmDeleteDish(null)}
+        onConfirm={async () => {
+          if (!confirmDeleteDish || deletingDish) return;
+          setDeletingDish(true);
+          try {
+            const itemId = confirmDeleteDish.itemId || confirmDeleteDish.id;
+            await fetch(`${API_BASE}/api/v1/catalog/${encodeURIComponent(itemId)}`, { method: 'DELETE' }).catch(() => {});
+            setMenu((p) => p.filter((x) => (x.itemId || x.id) !== itemId));
+            notify(`${confirmDeleteDish.name} deleted`);
+            setConfirmDeleteDish(null);
+          } finally {
+            setDeletingDish(false);
+          }
+        }}
+      />
 
-      {toast && <div className="toast">{toast}</div>}
+      <ModernToast message={toast} onClose={() => setToast('')} />
     </div>
   );
 }

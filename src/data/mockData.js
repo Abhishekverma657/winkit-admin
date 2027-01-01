@@ -286,12 +286,47 @@ export const FESTIVAL_BENTO_PRESETS = {
     leftHeadline: 'Herbal Gulal & Pichkari\nStarting at ₹49',
     leftPrice: '₹79',
     leftTitle: 'Holi Color\nBucket',
-    leftImageUrl: 'https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=400&q=80',
+    leftImageUrl: 'https://images.unsplash.com/photo-1583089892943-e02e5b017b6a?auto=format&fit=crop&w=400&q=80',
+    leftImages: [
+      'https://images.unsplash.com/photo-1583089892943-e02e5b017b6a?auto=format&fit=crop&w=400&q=80',
+      'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=400&q=80',
+      'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=400&q=80',
+    ],
     miniCards: [
-      { prefix: 'Starting at', highlight: '₹59', title: 'Thandai & Drinks', emoji: '🥛', imageUrl: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=400&q=80' },
-      { prefix: 'Up to', highlight: '50% OFF', title: 'Gujiya & Sweets', emoji: '🥟', imageUrl: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=400&q=80' },
-      { prefix: 'Starting at', highlight: '₹39', title: 'Water Balloons', emoji: '🎈', imageUrl: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=400&q=80' },
-      { prefix: 'Up to', highlight: '45% OFF', title: 'Skin & Hair Shield', emoji: '🧴', imageUrl: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&q=80' },
+      {
+        prefix: 'Starting at', highlight: '₹59', title: 'Thandai & Drinks', emoji: '🥛',
+        imageUrl: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=400&q=80',
+        images: [
+          'https://images.unsplash.com/photo-1551024709-8f23befc6f87?auto=format&fit=crop&w=400&q=80',
+          'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=400&q=80',
+          'https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=400&q=80',
+        ],
+      },
+      {
+        prefix: 'Up to', highlight: '50% OFF', title: 'Gujiya & Sweets', emoji: '🥟',
+        imageUrl: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=400&q=80',
+        images: [
+          'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=400&q=80',
+          'https://images.unsplash.com/photo-1549007994-cb92caebd54b?auto=format&fit=crop&w=400&q=80',
+        ],
+      },
+      {
+        prefix: 'Starting at', highlight: '₹39', title: 'Water Balloons', emoji: '🎈',
+        imageUrl: 'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=400&q=80',
+        images: [
+          'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=400&q=80',
+          'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=400&q=80',
+        ],
+      },
+      {
+        prefix: 'Up to', highlight: '45% OFF', title: 'Skin & Hair Shield', emoji: '🧴',
+        imageUrl: 'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&q=80',
+        images: [
+          'https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=400&q=80',
+          'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=400&q=80',
+          'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?auto=format&fit=crop&w=400&q=80',
+        ],
+      },
     ],
   },
   diwali_2027: {

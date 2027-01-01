@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
-  LayoutDashboard, Printer, FileText, Sliders, Wallet,
+  LayoutDashboard, Printer, FileText, Sliders, Wallet, Tag, Star,
   LogOut, Menu, X, Plus, CheckCircle2, TrendingUp
 } from 'lucide-react';
 import ProductUploadModal from './ProductUploadModal';
+import PartnerOffersPanel from './PartnerOffersPanel';
+import PartnerReviewsPanel from './PartnerReviewsPanel';
+import { ConfirmDialog, ModernToast, SidebarBrand, Spinner, TableToolbar, useSidebarCollapse } from './UiFeedback';
 import LiveAnalyticsBoard, { LiveSettlementBoard } from './AnalyticsCharts';
 import {
   API_BASE,
@@ -13,24 +16,35 @@ import {
   showOrderWebNotification,
   unlockAlertsAndNotifications,
   subscribeOrderEvents,
+  subscribeListingEvents,
   patchOrderStatus,
 } from '../utils/realtimeOrders';
 
 const TABS = [
   { id: 'overview', label: '1. Print Hub Overview', icon: LayoutDashboard },
-  { id: 'jobs', label: '2. Live Print Jobs', icon: Printer },
+  { id: 'jobs', label: '2. Print Orders', icon: Printer },
   { id: 'templates', label: '3. Templates & Sheets', icon: FileText },
   { id: 'rates', label: '4. Paper & Print Rates', icon: Sliders },
-  { id: 'payouts', label: '5. Settlements & GST', icon: Wallet },
+  { id: 'offers', label: '5. Print Offers', icon: Tag },
+  { id: 'payouts', label: '6. Settlements & GST', icon: Wallet },
+  { id: 'reviews', label: '7. Customer Reviews', icon: Star },
 ];
 
 export default function PrintPartnerDashboard({ user, onLogout }) {
   const [tab, setTab] = useState('jobs');
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [sidebarCollapsed, toggleSidebar] = useSidebarCollapse();
   const [hubOpen, setHubOpen] = useState(true);
   const [toast, setToast] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [confirmDeleteItem, setConfirmDeleteItem] = useState(null);
+  const [deletingItem, setDeletingItem] = useState(false);
+  const [busyJobId, setBusyJobId] = useState('');
+  const [jobSearch, setJobSearch] = useState('');
+  const [jobStatusFilter, setJobStatusFilter] = useState('all');
+  const [tplSearch, setTplSearch] = useState('');
+  const [tplApprovalFilter, setTplApprovalFilter] = useState('all');
 
   const notify = (msg) => {
     setToast(msg);
@@ -92,7 +106,7 @@ export default function PrintPartnerDashboard({ user, onLogout }) {
   const [templates, setTemplates] = useState([]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/v1/catalog?verticalType=print`)
+    fetch(`${API_BASE}/api/v1/catalog?verticalType=print&includeUnapproved=true`)
       .then((r) => r.json())
       .then((d) => {
         if (d.ok && Array.isArray(d.items)) {
@@ -100,12 +114,19 @@ export default function PrintPartnerDashboard({ user, onLogout }) {
         }
       })
       .catch(() => {});
+    return subscribeListingEvents({
+      onListingUpdated: ({ item }) => {
+        if (!item || item.verticalType !== 'print') return;
+        setTemplates((prev) => prev.map((x) => ((x.id === item.itemId || x.itemId === item.itemId) ? { ...x, approvalStatus: item.approvalStatus, rejectionReason: item.rejectionReason } : x)));
+        notify(item.approvalStatus === 'approved' ? `✅ ${item.name} approved & live!` : `❌ ${item.name} rejected: ${item.rejectionReason}`);
+      },
+    });
   }, []);
 
   const [rates, setRates] = useState({ bwPage: 3, colorPage: 10, passport8: 39, glossy4x6: 29, spiralBinding: 25 });
 
   return (
-    <div className="layout">
+    <div className={`layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <header className="mobile-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <img src="/winkit_logo.png" alt="Winkit" style={{ height: 28 }} />
@@ -116,24 +137,20 @@ export default function PrintPartnerDashboard({ user, onLogout }) {
         </button>
       </header>
 
-      <aside className={`sidebar ${mobileMenu ? 'open' : ''}`}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px 16px', borderBottom: '1px solid #1e293b', marginBottom: 10 }}>
-          <div style={{ background: '#ffffff', padding: '4px 10px', borderRadius: 10, display: 'inline-flex' }}>
-            <img src="/winkit_logo.png" alt="Winkit" style={{ height: 26 }} />
-          </div>
-          <span className="pill" style={{ background: 'rgba(59,130,246,0.25)', color: '#93c5fd' }}>PRINT HUB</span>
-        </div>
+      <aside className={`sidebar ${mobileMenu ? 'open' : ''} ${sidebarCollapsed ? 'collapsed' : ''}`}>
+        <SidebarBrand collapsed={sidebarCollapsed} onToggle={toggleSidebar} badge="PRINT" badgeBg="rgba(59,130,246,0.25)" badgeColor="#93c5fd" />
 
         {TABS.map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.id} className={`nav-btn ${tab === t.id ? 'active' : ''}`} onClick={() => { setTab(t.id); setMobileMenu(false); }}>
-              <Icon size={17} /> {t.label}
+            <button key={t.id} title={t.label} className={`nav-btn ${tab === t.id ? 'active' : ''}`} onClick={() => { setTab(t.id); setMobileMenu(false); }}>
+              <Icon size={17} style={{ flexShrink: 0 }} />
+              <span className="sidebar-hide-collapsed" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.label}</span>
             </button>
           );
         })}
 
-        <div style={{ marginTop: 'auto', padding: 12, background: '#1e293b', borderRadius: 12, border: '1px solid #334155', fontSize: 12, color: '#e2e8f0' }}>
+        <div className="sidebar-hide-collapsed" style={{ marginTop: 'auto', padding: 12, background: '#1e293b', borderRadius: 12, border: '1px solid #334155', fontSize: 12, color: '#e2e8f0' }}>
           <strong>{user.name}</strong>
           <div style={{ color: '#94a3b8', fontSize: 11 }}>{user.email} • 4.9★</div>
           <button onClick={onLogout} style={{ marginTop: 10, width: '100%', padding: '7px 10px', borderRadius: 8, border: 'none', background: '#334155', color: '#fff', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
@@ -162,83 +179,238 @@ export default function PrintPartnerDashboard({ user, onLogout }) {
           <LiveAnalyticsBoard vertical="Print" accent="#2563eb" />
         )}
 
-        {tab === 'jobs' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-            {jobs.map((j) => (
-              <div key={j.id} className="card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <div><strong style={{ fontSize: 16 }}>{j.id}</strong> • {j.customer}<div style={{ fontSize: 11.5, color: '#6b7280' }}>PIN: <code>{j.pin}</code></div></div>
-                  <span className={`pill ${j.status === 'Ready for Rider' ? 'pill-green' : 'pill-blue'}`}>{j.status}</span>
-                </div>
-                <div style={{ background: '#f8fafc', padding: 12, borderRadius: 10, marginBottom: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <div style={{ fontWeight: 800, fontSize: 13.5 }}>📄 {j.fileName}</div>
-                    {j.fileUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setPreviewJob(j)}
-                        style={{
-                          fontSize: 11.5,
-                          fontWeight: 800,
-                          color: '#1d4ed8',
-                          background: '#dbeafe',
-                          border: 'none',
-                          cursor: 'pointer',
-                          padding: '5px 10px',
-                          borderRadius: 8,
-                        }}
-                      >
-                        View & Print ↗
-                      </button>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>{j.specs}</div>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <strong>₹{j.total}</strong>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {j.status === 'Placed' && (
-                      <>
-                        <button className="btn btn-green" onClick={async () => { await patchOrderStatus(j.id, 'Preparing'); notify(`${j.id} Accepted & Printing!`); }}>Accept & Print</button>
-                        <button className="btn" style={{ background: '#fee2e2', color: '#dc2626' }} onClick={async () => { await patchOrderStatus(j.id, 'Rejected'); notify(`${j.id} Rejected`); }}>Reject</button>
-                      </>
-                    )}
-                    {(j.status === 'Accepted' || j.status === 'Preparing') && (
-                      <button className="btn btn-green" onClick={async () => { await patchOrderStatus(j.id, 'Ready'); notify(`${j.id} printed & sealed!`); }}>
-                        <CheckCircle2 size={15} /> Mark Printed & Ready
-                      </button>
-                    )}
-                  </div>
-                </div>
+        {tab === 'jobs' && (() => {
+          const filteredJobs = jobs.filter((j) => {
+            if (jobStatusFilter !== 'all' && j.status !== jobStatusFilter) return false;
+            const q = jobSearch.trim().toLowerCase();
+            if (!q) return true;
+            return (
+              (j.id || '').toLowerCase().includes(q) ||
+              (j.customer || '').toLowerCase().includes(q) ||
+              (j.fileName || '').toLowerCase().includes(q)
+            );
+          });
+          const statuses = Array.from(new Set(jobs.map((j) => j.status).filter(Boolean)));
+          return (
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ fontWeight: 600 }}>Print Orders</h3>
+                <span className="pill pill-blue">{jobs.length} total</span>
               </div>
-            ))}
-          </div>
-        )}
+              <TableToolbar
+                search={jobSearch}
+                onSearch={setJobSearch}
+                searchPlaceholder="Search order, customer, file..."
+                totalCount={jobs.length}
+                filteredCount={filteredJobs.length}
+                filters={[
+                  {
+                    value: jobStatusFilter,
+                    onChange: setJobStatusFilter,
+                    options: [
+                      { value: 'all', label: 'All Statuses' },
+                      ...statuses.map((s) => ({ value: s, label: s })),
+                    ],
+                  },
+                ]}
+              />
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Order &amp; PIN</th>
+                      <th>Customer</th>
+                      <th>File &amp; Specs</th>
+                      <th>Total</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredJobs.map((j) => {
+                      const statusCls =
+                        j.status === 'Delivered' || j.status === 'Ready' || j.status === 'Ready for Rider'
+                          ? 'pill-green'
+                          : j.status === 'Cancelled' || j.status === 'Rejected'
+                            ? 'pill-red'
+                            : j.status === 'Placed'
+                              ? 'pill-amber'
+                              : 'pill-blue';
+                      return (
+                        <tr key={j.id}>
+                          <td>
+                            <strong>{j.id}</strong>
+                            <div style={{ fontSize: 11, color: '#64748b' }}>PIN: <code>{j.pin}</code></div>
+                          </td>
+                          <td>{j.customer}</td>
+                          <td style={{ maxWidth: 280 }}>
+                            <div title={j.fileName} style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                              <FileText size={13} style={{ flexShrink: 0, color: '#475569' }} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>
+                                {j.fileName}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>{j.specs}</div>
+                          </td>
+                          <td><strong>₹{j.total}</strong></td>
+                          <td><span className={`pill ${statusCls}`}>{j.status}</span></td>
+                          <td>
+                            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                              {j.fileUrl && (
+                                <button
+                                  type="button"
+                                  className="btn"
+                                  style={{ padding: '5px 9px', fontSize: 11.5, background: '#dbeafe', color: '#1d4ed8' }}
+                                  onClick={() => setPreviewJob(j)}
+                                >
+                                  View &amp; Print
+                                </button>
+                              )}
+                              {j.status === 'Placed' && (
+                                <>
+                                  <button
+                                    className="btn btn-green"
+                                    style={{ padding: '5px 9px', fontSize: 11.5 }}
+                                    disabled={busyJobId === j.id}
+                                    onClick={async () => {
+                                      setBusyJobId(j.id);
+                                      try {
+                                        await patchOrderStatus(j.id, 'Preparing');
+                                        notify(`${j.id} Accepted & Printing`);
+                                      } finally {
+                                        setBusyJobId('');
+                                      }
+                                    }}
+                                  >
+                                    {busyJobId === j.id && <Spinner size={12} />}
+                                    Accept &amp; Print
+                                  </button>
+                                  <button
+                                    className="btn"
+                                    disabled={busyJobId === j.id}
+                                    style={{ padding: '5px 9px', fontSize: 11.5, background: '#fee2e2', color: '#dc2626' }}
+                                    onClick={async () => {
+                                      setBusyJobId(j.id);
+                                      try {
+                                        await patchOrderStatus(j.id, 'Rejected');
+                                        notify(`${j.id} Rejected`);
+                                      } finally {
+                                        setBusyJobId('');
+                                      }
+                                    }}
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
+                              {(j.status === 'Accepted' || j.status === 'Preparing') && (
+                                <button
+                                  className="btn btn-green"
+                                  style={{ padding: '5px 9px', fontSize: 11.5 }}
+                                  disabled={busyJobId === j.id}
+                                  onClick={async () => {
+                                    setBusyJobId(j.id);
+                                    try {
+                                      await patchOrderStatus(j.id, 'Ready');
+                                      notify(`${j.id} printed & sealed`);
+                                    } finally {
+                                      setBusyJobId('');
+                                    }
+                                  }}
+                                >
+                                  {busyJobId === j.id ? <Spinner size={12} /> : <CheckCircle2 size={13} />}
+                                  Mark Ready
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredJobs.length === 0 && (
+                      <tr><td colSpan={6} style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>No matching print orders.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
 
-        {tab === 'templates' && (
+        {tab === 'templates' && (() => {
+          const filteredTemplates = templates.filter((p) => {
+            const st = p.approvalStatus || 'approved';
+            if (tplApprovalFilter !== 'all' && st !== tplApprovalFilter) return false;
+            const q = tplSearch.trim().toLowerCase();
+            if (!q) return true;
+            return (p.name || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q);
+          });
+          return (
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ fontWeight: 800 }}>Printable Templates & Activity Sheets</h3>
+              <h3 style={{ fontWeight: 600 }}>Printable Templates &amp; Activity Sheets</h3>
               <button className="btn btn-primary" onClick={() => { setEditingItem(null); setShowModal(true); }}><Plus size={15} /> Add Print Template</button>
             </div>
+            <TableToolbar
+              search={tplSearch}
+              onSearch={setTplSearch}
+              searchPlaceholder="Search template or category..."
+              totalCount={templates.length}
+              filteredCount={filteredTemplates.length}
+              filters={[
+                {
+                  value: tplApprovalFilter,
+                  onChange: setTplApprovalFilter,
+                  options: [
+                    { value: 'all', label: 'All Approvals' },
+                    { value: 'approved', label: 'Live' },
+                    { value: 'pending', label: 'Pending Review' },
+                    { value: 'rejected', label: 'Rejected' },
+                  ],
+                },
+              ]}
+            />
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Template</th><th>Category</th><th>Paper GSM</th><th>Price / MRP</th><th>Action</th></tr></thead>
+                <thead><tr><th>Template</th><th>Category</th><th>Paper GSM</th><th>Price / MRP</th><th>Approval</th><th>Action</th></tr></thead>
                 <tbody>
-                  {templates.map((p) => (
+                  {filteredTemplates.map((p) => (
                     <tr key={p.id}>
                       <td><strong>{p.name}</strong></td>
                       <td>{p.category}</td>
                       <td>{p.paperGsm}</td>
                       <td><strong>₹{p.price}</strong> <span style={{ textDecoration: 'line-through', color: '#9ca3af' }}>₹{p.mrp}</span></td>
-                      <td><button className="btn" style={{ padding: '4px 9px', fontSize: 11.5 }} onClick={() => { setEditingItem(p); setShowModal(true); }}>Edit</button></td>
+                      <td>
+                        <span className={`pill ${p.approvalStatus === 'pending' ? 'pill-amber' : p.approvalStatus === 'rejected' ? 'pill-red' : 'pill-green'}`}>
+                          {p.approvalStatus === 'pending' ? 'Pending Review' : p.approvalStatus === 'rejected' ? 'Rejected' : 'Live'}
+                        </span>
+                        {p.approvalStatus === 'rejected' && p.rejectionReason && (
+                          <div style={{ fontSize: 10.5, color: '#dc2626', marginTop: 2 }}>{p.rejectionReason}</div>
+                        )}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button className="btn" style={{ padding: '4px 9px', fontSize: 11.5 }} onClick={() => { setEditingItem(p); setShowModal(true); }}>Edit</button>
+                          <button
+                            className="btn"
+                            style={{ padding: '4px 9px', fontSize: 11.5, background: '#fee2e2', color: '#dc2626' }}
+                            onClick={() => setConfirmDeleteItem(p)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
+                  {filteredTemplates.length === 0 && (
+                    <tr><td colSpan={6} style={{ textAlign: 'center', padding: 24, color: '#64748b' }}>No matching templates.</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {tab === 'rates' && (
           <div className="card" style={{ maxWidth: 640 }}>
@@ -254,8 +426,22 @@ export default function PrintPartnerDashboard({ user, onLogout }) {
           </div>
         )}
 
+        {tab === 'offers' && (
+          <PartnerOffersPanel
+            verticalType="print"
+            storeId={user.storeId || 'st_print1'}
+            storeName={user.storeName || user.name || 'Print Hub'}
+            catalogItems={templates}
+            onNotify={notify}
+          />
+        )}
+
         {tab === 'payouts' && (
           <LiveSettlementBoard vertical="Print" onNotify={notify} />
+        )}
+
+        {tab === 'reviews' && (
+          <PartnerReviewsPanel storeId={user.storeId || 'st_print1'} vertical="Print" onNotify={notify} />
         )}
       </main>
 
@@ -265,13 +451,38 @@ export default function PrintPartnerDashboard({ user, onLogout }) {
           initialData={editingItem}
           onClose={() => { setShowModal(false); setEditingItem(null); }}
           onSave={async (saved) => {
-            setTemplates((p) => (editingItem ? p.map((x) => (x.id === editingItem.id ? saved : x)) : [saved, ...p]));
-            await fetch(`${API_BASE}/api/v1/catalog`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ ...saved, storeId: user.storeId || 'st_print1', verticalType: 'print' }),
-            }).catch(() => {});
-            notify(`${saved.name} saved!`);
+            try {
+              const res = await fetch(`${API_BASE}/api/v1/catalog`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  ...saved,
+                  storeId: user.storeId || 'st_print1',
+                  verticalType: 'print',
+                  submittedByRole: user.role || 'print_partner',
+                  submittedBy: {
+                    partnerName: user.name || 'Print Partner',
+                    partnerEmail: user.email || '',
+                    storeId: user.storeId || 'st_print1',
+                    storeName: user.storeName || user.name || 'Print Studio',
+                    role: user.role || 'print_partner',
+                  },
+                }),
+              });
+              const d = await res.json();
+              const raw = d?.item || {};
+              const item = {
+                ...saved,
+                ...raw,
+                id: raw.itemId || saved.id,
+                approvalStatus: raw.approvalStatus || 'pending',
+              };
+              setTemplates((p) => (editingItem ? p.map((x) => (x.id === editingItem.id ? item : x)) : [item, ...p]));
+              notify(`${saved.name} submitted for Super Admin approval!`);
+            } catch (_) {
+              setTemplates((p) => (editingItem ? p.map((x) => (x.id === editingItem.id ? saved : x)) : [{ ...saved, approvalStatus: 'pending' }, ...p]));
+              notify(`${saved.name} saved locally!`);
+            }
             setShowModal(false);
             setEditingItem(null);
           }}
@@ -351,7 +562,29 @@ export default function PrintPartnerDashboard({ user, onLogout }) {
         </div>
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      <ConfirmDialog
+        open={!!confirmDeleteItem}
+        title="Delete Print Template"
+        message={confirmDeleteItem ? `Remove "${confirmDeleteItem.name}" from Print Hub?` : ''}
+        confirmLabel="Delete Template"
+        busy={deletingItem}
+        onCancel={() => setConfirmDeleteItem(null)}
+        onConfirm={async () => {
+          if (!confirmDeleteItem || deletingItem) return;
+          setDeletingItem(true);
+          try {
+            const itemId = confirmDeleteItem.itemId || confirmDeleteItem.id;
+            await fetch(`${API_BASE}/api/v1/catalog/${encodeURIComponent(itemId)}`, { method: 'DELETE' }).catch(() => {});
+            setTemplates((prev) => prev.filter((x) => (x.itemId || x.id) !== itemId));
+            notify(`${confirmDeleteItem.name} deleted`);
+            setConfirmDeleteItem(null);
+          } finally {
+            setDeletingItem(false);
+          }
+        }}
+      />
+
+      <ModernToast message={toast} onClose={() => setToast('')} />
     </div>
   );
 }
