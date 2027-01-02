@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
-  LayoutDashboard, Palette, ShoppingBag, Store, Bike, Package,
+  LayoutDashboard, LayoutGrid, Palette, ShoppingBag, Store, Bike, Package,
   Sliders, Ticket, Wallet, ShieldCheck, Menu, X, Plus, Search,
   Rocket, UploadCloud, Smartphone, CheckCircle2, Bell, TrendingUp, CalendarDays, LogOut,
   Users, ClipboardCheck, Check, XCircle
 } from 'lucide-react';
+import SduiLayoutStudio from './components/SduiLayoutStudio';
 import LoginScreen from './components/LoginScreen';
 import LandingPage from './components/LandingPage';
 import CustomerStorefront from './components/CustomerStorefront';
@@ -186,11 +187,15 @@ export default function App() {
     });
   };
 
+  const [draftCustomSections, setDraftCustomSections] = useState([]);
+  const [draftSubTabs, setDraftSubTabs] = useState({});
+  const [studioSubTab, setStudioSubTab] = useState('All');
+
   const pushDraftToFlutterPreview = () => {
     const win = flutterIframeRef.current?.contentWindow;
     if (!win) return;
     win.postMessage(
-      {
+      JSON.stringify({
         type: 'WINKIT_DRAFT_SDUI',
         tab: studioSectionTab,
         sdui: {
@@ -204,8 +209,12 @@ export default function App() {
             festive_food: verticalBentos.food,
             festive_print: verticalBentos.print,
           },
+          custom_sections: draftCustomSections,
+          sub_tabs: draftSubTabs,
+          active_preview_tab: studioSectionTab,
+          active_preview_subtab: studioSubTab,
         },
-      },
+      }),
       '*'
     );
   };
@@ -214,7 +223,7 @@ export default function App() {
     if (previewSurface === 'flutter' && studioApp === 'customer') {
       pushDraftToFlutterPreview();
     }
-  }, [tabThemes, verticalBentos, studioSectionTab, previewSurface, studioApp]);
+  }, [tabThemes, verticalBentos, draftCustomSections, draftSubTabs, studioSectionTab, studioSubTab, previewSurface, studioApp]);
 
   const handleSelectFestival = (festId, customFestObj = null) => {
     setSelectedFestId(festId);
@@ -834,6 +843,39 @@ export default function App() {
                       })}
                     </div>
                   )}
+
+                  <div style={{ display: 'inline-flex', gap: 4, background: '#f1f5f9', padding: 3, borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                    {[
+                      { id: 'colors', label: 'App Theme', icon: Palette },
+                      { id: 'builder', label: 'Page Layout', icon: LayoutGrid },
+                    ].map((w) => {
+                      const Icon = w.icon;
+                      const active = activeStudioWidget === w.id;
+                      return (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => setActiveStudioWidget(w.id)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            padding: '6px 12px',
+                            fontSize: 12.5,
+                            fontWeight: 600,
+                            borderRadius: 8,
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: active ? '#0f172a' : 'transparent',
+                            color: active ? '#ffffff' : '#475569',
+                          }}
+                        >
+                          <Icon size={13} />
+                          {w.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -856,78 +898,19 @@ export default function App() {
               </div>
             </div>
 
-            {/* 3-Column Blinkit-Style Widget & Page Builder */}
+            {/* 2-Column Blinkit-Style Editor + Live Phone Preview */}
             <div
               className="studio-3col"
               style={{
                 gridTemplateColumns:
                   previewSurface === 'website' && studioApp === 'customer'
-                    ? '216px 1fr 480px'
-                    : '216px 1fr 330px',
+                    ? 'minmax(0, 1fr) 440px'
+                    : 'minmax(0, 1fr) 320px',
                 alignItems: 'start',
               }}
             >
-              {/* Column 1: Page Widgets List */}
-              <div className="card" style={{ padding: 12 }}>
-                <div style={{ fontSize: 11.5, fontWeight: 600, color: '#64748b', padding: '4px 8px 10px', borderBottom: '1px solid #f1f5f9', marginBottom: 8 }}>
-                  Page Widgets
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {[
-                    { id: 'colors', step: '1', label: 'Header & Colors', sub: currentTabTheme.name || 'Theme', icon: Palette },
-                    { id: 'banner', step: '2', label: 'Top Banner & GIF', sub: festiveBento.mediaType === 'video' ? 'MP4 Video' : 'GIF / Image', icon: UploadCloud },
-                    { id: 'bento', step: '3', label: '5 Bento Cards', sub: 'Hero, Cards & Tabs', icon: Package },
-                    { id: 'festivals', step: '4', label: 'Festival Presets', sub: `${festivals.length} presets`, icon: CalendarDays },
-                  ].map((w) => {
-                    const Icon = w.icon;
-                    const active = activeStudioWidget === w.id;
-                    return (
-                      <button
-                        key={w.id}
-                        type="button"
-                        onClick={() => setActiveStudioWidget(w.id)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 10,
-                          padding: '10px 10px',
-                          borderRadius: 10,
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          border: active ? '1px solid #0f172a' : '1px solid transparent',
-                          background: active ? '#f8fafc' : 'transparent',
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: 28,
-                            height: 28,
-                            borderRadius: 8,
-                            display: 'grid',
-                            placeItems: 'center',
-                            flexShrink: 0,
-                            background: active ? '#0f172a' : '#f1f5f9',
-                            color: active ? '#fff' : '#475569',
-                          }}
-                        >
-                          <Icon size={14} />
-                        </div>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 12.5, fontWeight: active ? 600 : 500, color: '#0f172a' }}>
-                            {w.step}. {w.label}
-                          </div>
-                          <div style={{ fontSize: 11, color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {w.sub}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Column 2: Active Widget Editor */}
-              <div className="card" style={{ padding: 20 }}>
+              {/* Main Editor Panel */}
+              <div className="card" style={{ padding: 20, minWidth: 0, overflow: 'hidden' }}>
                 {activeStudioWidget === 'colors' && (
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
@@ -1023,336 +1006,58 @@ export default function App() {
                         />
                       </div>
                     </div>
-                  </div>
-                )}
 
-                {activeStudioWidget === 'banner' && (
-                  <div>
-                    <div style={{ marginBottom: 14 }}>
-                      <h3 style={{ fontSize: 15.5, fontWeight: 600, margin: 0 }}>
-                        Top Banner &amp; Animated Media ({studioSectionTab.toUpperCase()})
-                      </h3>
-                      <p style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                        Choose a festive animated GIF preset or upload your own banner image / MP4 video.
-                      </p>
-                    </div>
-
-                    <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#0f172a', marginBottom: 8 }}>
-                        Animated GIF Presets
+                    {/* Quick Festival & Theme Presets */}
+                    <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontSize: 13.5, fontWeight: 600, color: '#0f172a' }}>Quick Theme Presets</div>
+                          <div style={{ fontSize: 11.5, color: '#64748b' }}>1-click festival or seasonal header skins</div>
+                        </div>
+                        <button type="button" className="btn btn-outline" style={{ fontSize: 11.5, padding: '6px 10px' }} onClick={() => setShowCustomFest(true)}>
+                          <Plus size={13} /> Custom Preset
+                        </button>
                       </div>
-                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                        {[
-                          { label: 'Holi', file: 'holi.gif' },
-                          { label: 'Diwali', file: 'diwali.gif' },
-                          { label: 'New Year', file: 'newyear.gif' },
-                          { label: 'Winter', file: 'winter.gif' },
-                          { label: 'Food Fest', file: 'food_festive.gif' },
-                          { label: 'Print Fest', file: 'print_festive.gif' },
-                        ].map((g) => {
-                          const url = `${API_BASE}/gifs/${g.file}`;
-                          const active = festiveBento.mediaUrl === url;
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, maxHeight: 220, overflowY: 'auto' }}>
+                        {festivals.map((f) => {
+                          const sel = f.id === selectedFestId;
                           return (
                             <button
-                              key={g.file}
+                              key={f.id}
                               type="button"
-                              onClick={() => setFestiveBento((b) => ({ ...b, mediaType: 'gif', mediaUrl: url }))}
-                              className="btn"
+                              onClick={() => handleSelectFestival(f.id)}
                               style={{
-                                padding: '5px 12px',
-                                fontSize: 12,
-                                fontWeight: 600,
-                                background: active ? '#0f172a' : '#fff',
-                                color: active ? '#fff' : '#334155',
-                                borderColor: active ? '#0f172a' : '#cbd5e1',
+                                padding: '8px 10px',
+                                borderRadius: 10,
+                                textAlign: 'left',
+                                cursor: 'pointer',
+                                border: sel ? '2px solid #0f172a' : '1px solid #e2e8f0',
+                                background: sel ? '#f8fafc' : '#fff',
                               }}
                             >
-                              {g.label}
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                                <strong style={{ fontSize: 12 }}>{f.name}</strong>
+                                <span style={{ fontSize: 10, color: '#64748b' }}>{f.date}</span>
+                              </div>
+                              <div style={{ height: 5, borderRadius: 99, marginTop: 6, background: `linear-gradient(90deg, ${f.gradStart}, ${f.gradEnd})` }} />
                             </button>
                           );
                         })}
                       </div>
                     </div>
-
-                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, border: '1.5px dashed #94a3b8', borderRadius: 10, background: '#f8fafc', cursor: 'pointer', marginBottom: 14, fontSize: 12.5, fontWeight: 600, color: '#0f172a' }}>
-                      <UploadCloud size={16} /> Upload Banner Image / GIF / MP4
-                      <input
-                        type="file"
-                        accept="image/*,video/mp4,.gif"
-                        style={{ display: 'none' }}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const mediaType = file.type.startsWith('video/') ? 'video' : file.name.endsWith('.gif') ? 'gif' : 'image';
-                          uploadBentoImage(file, (url) => setFestiveBento((b) => ({ ...b, mediaUrl: url, mediaType })));
-                        }}
-                      />
-                    </label>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      <div>
-                        <label style={{ fontSize: 12, fontWeight: 600 }}>Placement Slot</label>
-                        <select className="select" value={festiveBento.placement || 'top_hero'} onChange={(e) => setFestiveBento((b) => ({ ...b, placement: e.target.value }))}>
-                          <option value="top_hero">Top Hero</option>
-                          <option value="mid_campaign">Mid Campaign</option>
-                          <option value="bottom_promo">Bottom Promo</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label style={{ fontSize: 12, fontWeight: 600 }}>Media Type</label>
-                        <select className="select" value={festiveBento.mediaType || 'gif'} onChange={(e) => setFestiveBento((b) => ({ ...b, mediaType: e.target.value }))}>
-                          <option value="image">Image</option>
-                          <option value="gif">Animated GIF</option>
-                          <option value="video">MP4 Video</option>
-                        </select>
-                      </div>
-                      <div style={{ gridColumn: 'span 2' }}>
-                        <label style={{ fontSize: 12, fontWeight: 600 }}>Banner Headline</label>
-                        <input className="input" value={festiveBento.heroTitle || ''} onChange={(e) => setFestiveBento((b) => ({ ...b, heroTitle: e.target.value }))} />
-                      </div>
-                      <div style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                        {festiveBento.mediaUrl && <img src={festiveBento.mediaUrl} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover' }} />}
-                        <span style={{ fontSize: 12, fontWeight: 500, color: '#334155', flex: 1 }}>{getMediaName(festiveBento.mediaUrl, 'Banner photo / GIF')}</span>
-                      </div>
-                    </div>
                   </div>
                 )}
 
-                {activeStudioWidget === 'bento' && (
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                      <div>
-                        <h3 style={{ fontSize: 15.5, fontWeight: 600, margin: 0 }}>Hero, 5 Bento Cards &amp; Sub-Tabs</h3>
-                        <p style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Edit promo card titles, prices, photos, and tab order.</p>
-                      </div>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        {[
-                          { id: 'bento_5', label: '5-Card Bento' },
-                          { id: 'grid_2x2', label: '2x2 Grid' },
-                          { id: 'banner_only', label: 'Hero Only' },
-                        ].map((st) => (
-                          <button
-                            key={st.id}
-                            type="button"
-                            onClick={() => setFestiveBento((p) => ({ ...p, cardStyle: st.id }))}
-                            style={{
-                              padding: '5px 10px',
-                              borderRadius: 999,
-                              fontSize: 11.5,
-                              fontWeight: 600,
-                              border: festiveBento.cardStyle === st.id ? '1.5px solid #0f172a' : '1px solid #e2e8f0',
-                              background: festiveBento.cardStyle === st.id ? '#0f172a' : '#fff',
-                              color: festiveBento.cardStyle === st.id ? '#fff' : '#475569',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {st.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
-                      <div><label style={{ fontSize: 11.5, fontWeight: 600 }}>Hero Title</label><input className="input" value={festiveBento.heroTitle} onChange={(e) => setFestiveBento((p) => ({ ...p, heroTitle: e.target.value }))} /></div>
-                      <div><label style={{ fontSize: 11.5, fontWeight: 600 }}>Hero Subtitle</label><input className="input" value={festiveBento.heroSubtitle} onChange={(e) => setFestiveBento((p) => ({ ...p, heroSubtitle: e.target.value }))} /></div>
-                      <div style={{ gridColumn: 'span 2' }}><label style={{ fontSize: 11.5, fontWeight: 600 }}>Free Reward Strip</label><input className="input" value={festiveBento.rewardText} onChange={(e) => setFestiveBento((p) => ({ ...p, rewardText: e.target.value }))} /></div>
-                    </div>
-
-                    {festiveBento.cardStyle !== 'banner_only' && (
-                      <div style={{ padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0', marginBottom: 14 }}>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-                          {[
-                            ...(festiveBento.cardStyle === 'bento_5' ? [{ id: 'left', label: 'Featured Card' }] : []),
-                            { id: '0', label: 'Card 1' },
-                            { id: '1', label: 'Card 2' },
-                            { id: '2', label: 'Card 3' },
-                            { id: '3', label: 'Card 4' },
-                          ].map((slot) => (
-                            <button
-                              key={slot.id}
-                              type="button"
-                              onClick={() => setSelectedBentoSlot(slot.id)}
-                              style={{
-                                padding: '5px 10px',
-                                borderRadius: 8,
-                                fontSize: 11.5,
-                                fontWeight: 600,
-                                border: 'none',
-                                background: selectedBentoSlot === slot.id ? '#0f172a' : '#e2e8f0',
-                                color: selectedBentoSlot === slot.id ? '#fff' : '#334155',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              {slot.label}
-                            </button>
-                          ))}
-                        </div>
-
-                        {selectedBentoSlot === 'left' && festiveBento.cardStyle === 'bento_5' ? (
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                            <input className="input" placeholder="Top Headline" value={festiveBento.leftHeadline} onChange={(e) => setFestiveBento((p) => ({ ...p, leftHeadline: e.target.value }))} />
-                            <input className="input" placeholder="Price (₹89)" value={festiveBento.leftPrice} onChange={(e) => setFestiveBento((p) => ({ ...p, leftPrice: e.target.value }))} />
-                            <input className="input" placeholder="Card Title" value={festiveBento.leftTitle} onChange={(e) => setFestiveBento((p) => ({ ...p, leftTitle: e.target.value }))} />
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: '#fff', borderRadius: 9, border: '1px solid #cbd5e1' }}>
-                              {festiveBento.leftImageUrl && <img src={festiveBento.leftImageUrl} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
-                              <span style={{ fontSize: 11.5, fontWeight: 600, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getMediaName(festiveBento.leftImageUrl)}</span>
-                              <label className="btn" style={{ background: '#f1f5f9', color: '#0f172a', cursor: 'pointer', padding: '4px 9px', fontSize: 11 }}>
-                                Upload<input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => uploadBentoImage(e.target.files?.[0], (url) => setFestiveBento((p) => ({ ...p, leftImageUrl: url })))} />
-                              </label>
-                            </div>
-                          </div>
-                        ) : (
-                          (() => {
-                            const idx = Number(selectedBentoSlot === 'left' ? 0 : selectedBentoSlot);
-                            const list = festiveBento.miniCards || [];
-                            const mc = list[idx] || list[0];
-                            if (!mc) return null;
-                            return (
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                                <input className="input" placeholder="Tag Prefix (Starting at / Up to)" value={mc.prefix} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, prefix: e.target.value } : x)) }))} />
-                                <input className="input" placeholder="Price / Offer (₹99 / 60% OFF)" value={mc.highlight} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, highlight: e.target.value } : x)) }))} />
-                                <input className="input" placeholder="Card Title" value={mc.title} onChange={(e) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)) }))} />
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: '#fff', borderRadius: 9, border: '1px solid #cbd5e1' }}>
-                                  {mc.imageUrl && <img src={mc.imageUrl} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: 'cover' }} />}
-                                  <span style={{ fontSize: 11.5, fontWeight: 600, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getMediaName(mc.imageUrl)}</span>
-                                  <label className="btn" style={{ background: '#f1f5f9', color: '#0f172a', cursor: 'pointer', padding: '4px 9px', fontSize: 11 }}>
-                                    Upload<input type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => uploadBentoImage(e.target.files?.[0], (url) => setFestiveBento((p) => ({ ...p, miniCards: p.miniCards.map((x, i) => (i === idx ? { ...x, imageUrl: url } : x)) })))} />
-                                  </label>
-                                </div>
-                              </div>
-                            );
-                          })()
-                        )}
-                      </div>
-                    )}
-
-                    {studioSectionTab === 'mart' && (
-                      <div style={{ padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                          <span style={{ fontWeight: 600, fontSize: 12.5 }}>Mart Sub-Tabs &amp; Spotlight Stores</span>
-                          <label style={{ fontSize: 11.5, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
-                            <input type="checkbox" checked={festiveBento.showSeasonSection} onChange={(e) => setFestiveBento((p) => ({ ...p, showSeasonSection: e.target.checked }))} /> Show Carousel
-                          </label>
-                        </div>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                          {(festiveBento.martSubTabs || verticalBentos.mart?.martSubTabs || []).map((st, idx) => {
-                            const list = festiveBento.martSubTabs || verticalBentos.mart?.martSubTabs || [];
-                            return (
-                              <div key={st.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 999, background: st.active ? '#fff' : '#fee2e2', border: '1px solid #cbd5e1', fontSize: 11.5, fontWeight: 600 }}>
-                                {idx > 0 && (
-                                  <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...(p.martSubTabs || list)]; [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]; return { ...p, martSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}>←</button>
-                                )}
-                                <span style={{ cursor: 'pointer', opacity: st.active ? 1 : 0.45 }} onClick={() => setFestiveBento((p) => { const base = p.martSubTabs || list; return { ...p, martSubTabs: base.map((x, i) => (i === idx ? { ...x, active: !x.active } : x)) }; })}>
-                                  {st.label}
-                                </span>
-                                {idx < list.length - 1 && (
-                                  <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...(p.martSubTabs || list)]; [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]]; return { ...p, martSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}>→</button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-                          <input className="input" style={{ flex: 1 }} placeholder="Add custom Mart tab (e.g. Holi)" value={newSubTab.label} onChange={(e) => setNewSubTab((p) => ({ ...p, label: e.target.value, target: 'mart' }))} />
-                          <button type="button" className="btn btn-green" style={{ fontSize: 12 }} onClick={() => { if (!newSubTab.label.trim()) return; setFestiveBento((p) => ({ ...p, martSubTabs: [...(p.martSubTabs || []), { label: newSubTab.label.trim(), emoji: newSubTab.emoji || '✨', active: true }] })); setNewSubTab((p) => ({ ...p, emoji: '✨', label: '' })); }}>Add Tab</button>
-                        </div>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          {stores.map((st) => {
-                            const ids = festiveBento.spotlightStoreIds || [];
-                            const picked = ids.includes(st.id);
-                            return (
-                              <button
-                                key={st.id}
-                                type="button"
-                                onClick={() => setFestiveBento((p) => {
-                                  const cur = p.spotlightStoreIds || [];
-                                  return { ...p, spotlightStoreIds: picked ? cur.filter((x) => x !== st.id) : [...cur, st.id] };
-                                })}
-                                style={{
-                                  padding: '4px 9px', borderRadius: 999, fontSize: 11, fontWeight: 600,
-                                  border: picked ? '1.5px solid #15803d' : '1px solid #cbd5e1',
-                                  background: picked ? '#dcfce7' : '#fff',
-                                  color: picked ? '#15803d' : '#475569',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                {picked ? '✓ ' : ''}{st.name}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {studioSectionTab === 'food' && (
-                      <div style={{ padding: 12, background: '#f8fafc', borderRadius: 10, border: '1px solid #e2e8f0' }}>
-                        <div style={{ fontWeight: 600, fontSize: 12.5, marginBottom: 8 }}>Food Sub-Tabs</div>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-                          {(festiveBento.foodSubTabs || verticalBentos.mart?.foodSubTabs || []).map((st, idx) => {
-                            const list = festiveBento.foodSubTabs || verticalBentos.mart?.foodSubTabs || [];
-                            return (
-                              <div key={st.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: 999, background: st.active ? '#fff' : '#f1f5f9', border: '1px solid #cbd5e1', fontSize: 11.5, fontWeight: 600 }}>
-                                {idx > 0 && (
-                                  <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...(p.foodSubTabs || list)]; [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]; return { ...p, foodSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}>←</button>
-                                )}
-                                <span style={{ cursor: 'pointer', opacity: st.active ? 1 : 0.45 }} onClick={() => setFestiveBento((p) => { const base = p.foodSubTabs || list; return { ...p, foodSubTabs: base.map((x, i) => (i === idx ? { ...x, active: !x.active } : x)) }; })}>
-                                  {st.label}
-                                </span>
-                                {idx < list.length - 1 && (
-                                  <button type="button" onClick={() => setFestiveBento((p) => { const arr = [...(p.foodSubTabs || list)]; [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]]; return { ...p, foodSubTabs: arr }; })} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0 }}>→</button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <input className="input" style={{ flex: 1 }} placeholder="Add custom Food tab (e.g. Momos)" value={newSubTab.label} onChange={(e) => setNewSubTab((p) => ({ ...p, label: e.target.value, target: 'food' }))} />
-                          <button type="button" className="btn btn-green" style={{ fontSize: 12 }} onClick={() => { if (!newSubTab.label.trim()) return; setFestiveBento((p) => ({ ...p, foodSubTabs: [...(p.foodSubTabs || verticalBentos.mart?.foodSubTabs || []), { label: newSubTab.label.trim(), emoji: newSubTab.emoji || '🍽️', active: true }] })); setNewSubTab((p) => ({ ...p, emoji: '🍽️', label: '' })); }}>Add Tab</button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {activeStudioWidget === 'festivals' && (
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
-                      <div>
-                        <h3 style={{ fontSize: 15.5, fontWeight: 600, margin: 0 }}>Festival &amp; Weather Presets</h3>
-                        <p style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Click any preset to preview instantly, or create a custom theme.</p>
-                      </div>
-                      <button type="button" className="btn btn-primary" style={{ fontSize: 12 }} onClick={() => setShowCustomFest(true)}>
-                        <Plus size={14} /> Custom Festival
-                      </button>
-                    </div>
-                    <input className="input" style={{ marginBottom: 12 }} placeholder="Search Holi, Diwali, Winter..." value={festSearch} onChange={(e) => setFestSearch(e.target.value)} />
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: 10, maxHeight: 420, overflowY: 'auto' }}>
-                      {festivals.filter((f) => f.name.toLowerCase().includes(festSearch.toLowerCase())).map((f) => {
-                        const sel = f.id === selectedFestId;
-                        return (
-                          <button
-                            key={f.id}
-                            type="button"
-                            onClick={() => handleSelectFestival(f.id)}
-                            style={{
-                              padding: '10px 12px',
-                              borderRadius: 10,
-                              textAlign: 'left',
-                              cursor: 'pointer',
-                              border: sel ? '2px solid #0f172a' : '1px solid #e2e8f0',
-                              background: sel ? '#f8fafc' : '#fff',
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                              <strong style={{ fontSize: 12.5 }}>{f.name}</strong>
-                              <span style={{ fontSize: 10.5, color: '#64748b' }}>{f.date}</span>
-                            </div>
-                            <div style={{ height: 6, borderRadius: 99, marginTop: 8, background: `linear-gradient(90deg, ${f.gradStart}, ${f.gradEnd})` }} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                {activeStudioWidget === 'builder' && (
+                  <SduiLayoutStudio
+                    apiBase={API_BASE}
+                    activeTabFilter={studioSectionTab}
+                    onSectionsChange={setDraftCustomSections}
+                    onSubTabsChange={setDraftSubTabs}
+                    onSelectedSubTabChange={setStudioSubTab}
+                    onNotify={(msg) => setToast(msg)}
+                    onPublished={() => logAction('Published SDUI Custom Blocks', 'Updated live mobile custom sections')}
+                  />
                 )}
               </div>
 
@@ -1410,6 +1115,7 @@ export default function App() {
                         <CustomerStorefront
                           previewMode
                           previewTab={studioSectionTab}
+                          previewSubTab={studioSubTab}
                           previewSdui={{
                             themes: {
                               mart: { key: 'mart', ...tabThemes.mart },
@@ -1421,6 +1127,8 @@ export default function App() {
                               festive_food: verticalBentos.food,
                               festive_print: verticalBentos.print,
                             },
+                            custom_sections: draftCustomSections,
+                            sub_tabs: draftSubTabs,
                           }}
                         />
                       </div>
@@ -1433,7 +1141,7 @@ export default function App() {
                       <iframe
                         ref={flutterIframeRef}
                         title="Winkit Flutter App Live Preview"
-                        src={`${(window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:4000' : API_BASE}/app/?preview=1`}
+                        src={`${(window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:4000' : API_BASE}/app/?preview=1&v=10`}
                         onLoad={pushDraftToFlutterPreview}
                         style={{ width: '100%', height: '100%', border: 'none', display: 'block', background: '#fff' }}
                       />

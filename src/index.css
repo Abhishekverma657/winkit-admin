@@ -19,7 +19,7 @@ html,
 body,
 #root {
   width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -1208,7 +1208,7 @@ td {
 .cw-header {
   position: sticky;
   top: 0;
-  z-index: 45;
+  z-index: 60;
   background: #ffffff;
   border-bottom: 1px solid #e2e8f0;
   box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
@@ -1359,6 +1359,72 @@ td {
   padding: 5px 14px;
   border-radius: 12px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+}
+
+.cw-logo-lockup {
+  padding: 4px 6px 4px 0;
+  gap: 10px;
+}
+
+.cw-logo-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+.cw-logo-badge img {
+  width: 34px !important;
+  height: 34px !important;
+  object-fit: contain;
+}
+
+.cw-logo-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+  text-align: left;
+}
+
+.cw-logo-wink {
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: -0.6px;
+  color: #ffffff;
+  display: inline;
+}
+
+.cw-logo-it {
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: -0.6px;
+  color: #fde047;
+  display: inline;
+}
+
+.cw-logo-wordmark {
+  display: block;
+}
+
+.cw-logo-tag {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: rgba(255, 255, 255, 0.85);
+  margin-top: 2px;
+}
+
+@media (max-width: 768px) {
+  .cw-plp-shell {
+    grid-template-columns: 1fr !important;
+  }
 }
 
 .cw-loc-themed {
@@ -1556,60 +1622,39 @@ td {
 
 .cw-hero-emoji {
   display: inline-block;
-  animation: cwFloat 2.8s ease-in-out infinite;
 }
 
 .cw-hero-banner-card,
 .cw-reward-strip {
-  transition: transform 0.22s ease, background 0.22s ease;
+  transition: transform 0.18s ease, background 0.18s ease;
 }
 
 .cw-hero-banner-card:hover,
 .cw-reward-strip:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   background: rgba(15, 23, 42, 0.44);
 }
 
 .cw-prod-card,
 .cw-resto-card,
 .cw-browse-card {
-  animation: cwFadeSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: cwFadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .cw-prod-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.1);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
 .cw-bento-left,
 .cw-bento-mini {
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
   overflow: hidden;
 }
 
 .cw-hero-banner-card {
   position: relative;
   overflow: hidden;
-}
-
-.cw-hero-banner-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.12) 50%, transparent 70%);
-  transform: translateX(-100%);
-  animation: cwHeroSweep 4.5s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes cwHeroSweep {
-  0% {
-    transform: translateX(-120%);
-  }
-  45%,
-  100% {
-    transform: translateX(120%);
-  }
 }
 
 .cw-bento-left img,
@@ -2040,8 +2085,8 @@ td {
 
 .cw-prod-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 12px;
   overflow: hidden;
   cursor: pointer;
   display: flex;
@@ -2051,14 +2096,14 @@ td {
 
 .cw-prod-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
 .cw-prod-img-wrap {
   position: relative;
   height: 140px;
-  background: #f8fafc;
-  padding: 10px;
+  background: #ffffff;
+  padding: 12px;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -32,12 +32,15 @@ import { QRCodeSVG } from 'qrcode.react';
 import { API_BASE } from '../utils/realtimeOrders';
 import { ModernToast } from './UiFeedback';
 import { DEFAULT_VERTICAL_BENTOS } from '../data/mockData';
+import BlinkitProductDetailPage from './BlinkitProductDetailPage';
+import BlinkitCategoryListingPage from './BlinkitCategoryListingPage';
 
 export default function CustomerStorefront({
   onOpenPartnerPortal,
   onPartnerLogin,
   previewMode = false,
   previewTab,
+  previewSubTab,
   previewSdui,
 }) {
   const [activeTab, setActiveTab] = useState(previewTab || 'mart'); // 'mart' | 'food' | 'browse' | 'reorder' | 'print'
@@ -46,6 +49,11 @@ export default function CustomerStorefront({
   }, [previewMode, previewTab]);
   const [martSubTab, setMartSubTab] = useState('All');
   const [foodSubTab, setFoodSubTab] = useState('All');
+  useEffect(() => {
+    if (!previewMode || !previewSubTab) return;
+    if ((previewTab || activeTab) === 'food') setFoodSubTab(previewSubTab);
+    else setMartSubTab(previewSubTab);
+  }, [previewMode, previewTab, previewSubTab]);
   const [pureVegOnly, setPureVegOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -165,6 +173,7 @@ export default function CustomerStorefront({
   // Restaurant Menu Modal & Product Detail Modal
   const [selectedResto, setSelectedResto] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [seeAllCategory, setSeeAllCategory] = useState(null);
   const [menuSearch, setMenuSearch] = useState('');
 
   // Print upload state
@@ -329,16 +338,25 @@ export default function CustomerStorefront({
           ? DEFAULT_VERTICAL_BENTOS.print
           : {};
   const festive = { ...defaultTabBento, ...(effectiveSdui?.banners?.[bannerKey] || {}) };
-  const martSubTabs = (festive.martSubTabs || [
-    { label: 'All', emoji: '🛍️', active: true },
-    { label: 'Winter', emoji: '❄️', active: true },
-    { label: 'Electronics', emoji: '🎧', active: true },
-    { label: 'Beauty', emoji: '💄', active: true },
-    { label: 'Gifting', emoji: '🎁', active: true },
-    { label: 'Fresh', emoji: '🥬', active: true },
-  ]).filter((t) => t.active !== false);
+  const remoteMartSubTabs = effectiveSdui?.sub_tabs?.mart;
+  const martSubTabs = (
+    Array.isArray(remoteMartSubTabs) && remoteMartSubTabs.length > 0
+      ? remoteMartSubTabs
+      : festive.martSubTabs || [
+          { label: 'All', emoji: '🛍️', active: true },
+          { label: 'Winter', emoji: '❄️', active: true },
+          { label: 'Electronics', emoji: '🎧', active: true },
+          { label: 'Beauty', emoji: '💄', active: true },
+          { label: 'Gifting', emoji: '🎁', active: true },
+          { label: 'Fresh', emoji: '🥬', active: true },
+        ]
+  ).filter((t) => t.active !== false);
 
-  const foodSubTabs = (festive.foodSubTabs || [
+  const remoteFoodSubTabs = effectiveSdui?.sub_tabs?.food;
+  const foodSubTabs = (
+    Array.isArray(remoteFoodSubTabs) && remoteFoodSubTabs.length > 0
+      ? remoteFoodSubTabs
+      : festive.foodSubTabs || [
     { label: 'All', emoji: '🍽️', active: true },
     { label: 'Offers', emoji: '🏷️', active: true },
     { label: 'Pizza', emoji: '🍕', active: true },
@@ -818,8 +836,23 @@ export default function CustomerStorefront({
         <div className="lp-container cw-header-inner">
           {/* Wider Logo + Location */}
           <div className="cw-brand-loc">
-            <button type="button" className="cw-logo-btn" onClick={() => setActiveTab('mart')}>
-              <img src="/winkit_logo_horizontal.png" alt="Winkit" className="cw-winkit-logo-wide" />
+            <button
+              type="button"
+              className="cw-logo-btn cw-logo-lockup"
+              onClick={() => {
+                setSelectedProduct(null);
+                setSeeAllCategory(null);
+                setActiveTab('mart');
+              }}
+            >
+              <span className="cw-logo-badge">
+                <img src="/winkit_logo.png" alt="Winkit" />
+              </span>
+              <span className="cw-logo-wordmark">
+                <span className="cw-logo-wink">Wink</span>
+                <span className="cw-logo-it">it</span>
+                <span className="cw-logo-tag">8-MIN DELIVERY</span>
+              </span>
             </button>
 
             <div
@@ -934,7 +967,7 @@ export default function CustomerStorefront({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => { setActiveTab(tab.id); setShowProfileMenu(false); }}
+                  onClick={() => { setActiveTab(tab.id); setSelectedProduct(null); setSeeAllCategory(null); setShowProfileMenu(false); }}
                   className={`cw-inline-link cw-inline-link-themed ${active ? 'active' : ''}`}
                   style={
                     active
@@ -1076,8 +1109,150 @@ export default function CustomerStorefront({
         </div>
       </header>
 
-      {/* Full-Width Seamless Hero + 5-Card Bento (Per Tab: Mart / Food / Print) */}
-      {!loading && sdui && ['mart', 'food', 'print'].includes(activeTab) && !q && (
+      {/* Full-Width Seamless Hero + Dynamic SDUI Blocks (Per Tab & Sub-Tab) */}
+      {!selectedProduct && !seeAllCategory && !loading && sdui && ['mart', 'food', 'print'].includes(activeTab) && !q && (() => {
+        const curSub = activeTab === 'food' ? foodSubTab : activeTab === 'mart' ? martSubTab : 'All';
+        const customList = Array.isArray(effectiveSdui?.custom_sections)
+          ? effectiveSdui.custom_sections.filter(
+              (sec) =>
+                sec.active !== false &&
+                ((sec.tab || '').toLowerCase() === activeTab || (sec.tab || '').toLowerCase() === 'all') &&
+                (sec.subTab || 'All').toLowerCase() === curSub.toLowerCase()
+            )
+          : [];
+        if (customList.length > 0) {
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 16px', background: `linear-gradient(180deg, ${activeTheme.gradEnd || '#0F172A'} 0%, ${activeTheme.gradStart || '#1E293B'} 100%)` }}>
+              {customList.map((sec) => (
+                <div
+                  key={sec.id}
+                  style={{
+                    maxWidth: 1220,
+                    width: '100%',
+                    margin: '0 auto',
+                    padding: '4px 0',
+                    background: sec.bgImageUrl ? `url(${sec.bgImageUrl.startsWith('/') ? `${API_BASE}${sec.bgImageUrl}` : sec.bgImageUrl}) center/cover` : 'transparent',
+                    color: sec.textColor || '#FFFFFF',
+                    borderRadius: sec.bgImageUrl ? (sec.radius || 16) : 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: sec.gap || 10,
+                  }}
+                >
+                  {sec.showHeader && (() => {
+                    const heroBg = sec.heroMediaUrl
+                      ? (sec.heroMediaUrl.startsWith('/') ? `${API_BASE}${sec.heroMediaUrl}` : sec.heroMediaUrl)
+                      : '';
+                    return (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        minHeight: heroBg ? 78 : undefined,
+                        background: heroBg
+                          ? `url(${heroBg}) center/cover`
+                          : 'rgba(255,255,255,0.12)',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: 16, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span>{sec.heroTitle}</span>
+                          {sec.showTimer && <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 6, background: '#f59e0b', color: '#111827' }}>LIVE</span>}
+                        </div>
+                        {sec.heroSubtitle && <div style={{ fontSize: 12.5, opacity: 0.9, marginTop: 2 }}>{sec.heroSubtitle}</div>}
+                      </div>
+                      {!heroBg && <span style={{ fontSize: 28 }}>{sec.heroEmoji}</span>}
+                    </div>
+                    );
+                  })()}
+                  {sec.showStrip && sec.stripText && (
+                    <div style={{ padding: '8px 12px', borderRadius: 10, background: 'rgba(15,23,42,0.55)', color: '#fff', fontSize: 12.5, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>{sec.stripEmoji}</span>
+                      <span>{sec.stripText}</span>
+                    </div>
+                  )}
+                  {sec.showSlots !== false && Array.isArray(sec.slots) && sec.slots.length > 0 && (
+                    <div
+                      style={
+                        sec.widgetType === 'horizontal_slider'
+                          ? { display: 'flex', gap: sec.gap || 10, overflowX: 'auto', paddingBottom: 4 }
+                          : {
+                              display: 'grid',
+                              gridTemplateColumns:
+                                sec.widgetType === 'spotlight_banner'
+                                  ? '1fr'
+                                  : sec.widgetType === 'story_3_col'
+                                  ? 'repeat(3, minmax(0, 1fr))'
+                                  : sec.widgetType === 'split_2_col'
+                                  ? 'repeat(2, minmax(0, 1fr))'
+                                  : `repeat(${sec.columns || 2}, minmax(0, 1fr))`,
+                              gap: sec.gap || 10,
+                            }
+                      }
+                    >
+                      {sec.slots.map((sl, idx) => {
+                        const imgs = Array.isArray(sl.images) && sl.images.length > 0
+                          ? sl.images
+                          : (sl.imageUrl ? [sl.imageUrl] : []);
+                        const activeImg = imgs.length > 0 ? imgs[bentoTick % imgs.length] : '';
+                        const isLight = sec.cardStyle === 'light';
+                        const isTinted = sec.cardStyle === 'tinted';
+                        return (
+                        <div
+                          key={sl.id || idx}
+                          onClick={() => {
+                            const act = (sl.action || '').trim();
+                            if (act.startsWith('subtab:')) {
+                              const target = act.slice(7);
+                              if (activeTab === 'food') setFoodSubTab(target);
+                              else setMartSubTab(target);
+                            }
+                          }}
+                          style={{
+                            minWidth: sec.widgetType === 'horizontal_slider' ? 180 : undefined,
+                            gridColumn: sec.widgetType === 'horizontal_slider' ? undefined : `span ${Math.min(sl.colSpan || 1, sec.columns || 2)}`,
+                            minHeight: sec.minHeight || 108,
+                            borderRadius: Math.max(8, (sec.radius || 16) - 2),
+                            padding: 12,
+                            background: isLight ? 'rgba(255,255,255,0.95)' : (isTinted ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.24)'),
+                            color: isLight ? '#0f172a' : (sec.textColor || '#ffffff'),
+                            textAlign: sec.textAlign === 'center' ? 'center' : 'left',
+                            border: isLight ? '1px solid rgba(15,23,42,0.08)' : '1px solid rgba(255,255,255,0.16)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div>
+                            {sl.badge && (
+                              <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: 999, fontSize: 10.5, fontWeight: 800, background: sl.badgeBg || '#10B981', color: sl.badgeText || '#052E16', marginBottom: 4 }}>
+                                {sl.badge}
+                              </span>
+                            )}
+                            <div style={{ fontSize: 14, fontWeight: 700 }}>{sl.title}</div>
+                            {sl.subtitle && <div style={{ fontSize: 11.5, opacity: 0.8 }}>{sl.subtitle}</div>}
+                          </div>
+                          {activeImg ? (
+                            <img src={activeImg.startsWith('/') ? `${API_BASE}${activeImg}` : activeImg} alt={sl.title} style={{ width: '100%', height: 76, objectFit: 'cover', borderRadius: 8, marginTop: 8, transition: 'opacity 0.35s ease' }} />
+                          ) : (
+                            <div style={{ fontSize: 26, textAlign: sec.textAlign === 'center' ? 'center' : 'right' }}>{sl.emoji}</div>
+                          )}
+                        </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        }
+        return (
         <section
           className="cw-festive-hero cw-festive-hero-full"
           style={{
@@ -1149,10 +1324,43 @@ export default function CustomerStorefront({
             </div>
           )}
         </section>
+        );
+      })()}
+
+      {/* Full-Page Blinkit-Style Product Detail View */}
+      {selectedProduct && (
+        <BlinkitProductDetailPage
+          product={selectedProduct}
+          catalog={catalog}
+          cart={cart}
+          etaText={martEtaText}
+          accentColor={activeTheme.cta || '#0c831f'}
+          onBack={() => setSelectedProduct(null)}
+          onSelectProduct={(prod) => setSelectedProduct(prod)}
+          onAddToCart={addToCart}
+          onDecCart={decCart}
+        />
+      )}
+
+      {/* Full-Page Blinkit-Style See All / Category Listing View */}
+      {!selectedProduct && seeAllCategory && (
+        <BlinkitCategoryListingPage
+          initialCategory={seeAllCategory}
+          verticalType={activeTab === 'food' || activeTab === 'print' ? activeTab : 'mart'}
+          catalog={catalog}
+          cart={cart}
+          etaText={activeTab === 'food' ? '22 mins' : activeTab === 'print' ? printEtaText : martEtaText}
+          accentColor={activeTab === 'food' ? '#E23744' : activeTab === 'print' ? '#1D4ED8' : (activeTheme.cta || '#0c831f')}
+          onBack={() => setSeeAllCategory(null)}
+          onSelectProduct={(prod) => setSelectedProduct(prod)}
+          onAddToCart={addToCart}
+          onDecCart={decCart}
+        />
       )}
 
       {/* Main Storefront Content */}
-      <main className="lp-container cw-main">
+      {!selectedProduct && !seeAllCategory && (
+        <main className="lp-container cw-main">
         {loading ? (
           <div style={{ display: 'grid', gap: 18 }}>
             <div className="cw-shimmer-hero" />
@@ -1193,7 +1401,7 @@ export default function CustomerStorefront({
               <section className="cw-aisle-section">
                 <div className="cw-aisle-head">
                   <h2>{festive.seasonTitle || "The Season's Best"}</h2>
-                  <button type="button" className="cw-see-all" onClick={() => setMartSubTab('All')}>
+                  <button type="button" className="cw-see-all" onClick={() => setSeeAllCategory('All')}>
                     See All <ChevronRight size={15} />
                   </button>
                 </div>
@@ -1213,7 +1421,9 @@ export default function CustomerStorefront({
                 <section key={catName} className="cw-aisle-section">
                   <div className="cw-aisle-head">
                     <h2>{catName}</h2>
-                    <span className="cw-count-tag">{items.length} items</span>
+                    <button type="button" className="cw-see-all" onClick={() => setSeeAllCategory(catName)}>
+                      See All ({items.length}) <ChevronRight size={15} />
+                    </button>
                   </div>
                   <div className="cw-prod-grid">{items.map(renderProductCard)}</div>
                 </section>
@@ -1255,6 +1465,9 @@ export default function CustomerStorefront({
 
             <div className="cw-aisle-head" style={{ marginBottom: 14 }}>
               <h2>Restaurants Delivering to You ({filteredRestaurants.length})</h2>
+              <button type="button" className="cw-see-all" style={{ color: '#E23744' }} onClick={() => setSeeAllCategory('All')}>
+                See All Dishes <ChevronRight size={15} />
+              </button>
             </div>
 
             {filteredRestaurants.length === 0 ? (
@@ -1465,6 +1678,9 @@ export default function CustomerStorefront({
               <>
                 <div className="cw-aisle-head" style={{ marginBottom: 12 }}>
                   <h2>Print Templates &amp; Activity Sheets</h2>
+                  <button type="button" className="cw-see-all" style={{ color: '#1D4ED8' }} onClick={() => setSeeAllCategory('All')}>
+                    See All ({printTemplates.length}) <ChevronRight size={15} />
+                  </button>
                 </div>
                 <div className="cw-prod-grid">
                   {printTemplates.map((p) => {
@@ -1507,7 +1723,8 @@ export default function CustomerStorefront({
             )}
           </section>
         )}
-      </main>
+        </main>
+      )}
 
       {/* Clean Blinkit-style Storefront Footer */}
       <footer className="cw-footer">
@@ -1686,43 +1903,6 @@ export default function CustomerStorefront({
                     </div>
                   );
                 })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Product Detail Modal */}
-      {selectedProduct && (
-        <div className="modal-bg" onClick={() => setSelectedProduct(null)}>
-          <div className="card" style={{ width: 460, maxWidth: '100%' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="btn" onClick={() => setSelectedProduct(null)}><X size={15} /></button>
-            </div>
-            <img
-              src={selectedProduct.imageUrl}
-              alt={selectedProduct.name}
-              style={{ width: '100%', height: 220, objectFit: 'contain', borderRadius: 12, background: '#f8fafc' }}
-            />
-            <h3 style={{ fontSize: 19, fontWeight: 900, marginTop: 12 }}>{selectedProduct.name}</h3>
-            <div style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>{selectedProduct.unit} • {selectedProduct.category}</div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
-              <div>
-                <span style={{ fontSize: 22, fontWeight: 900 }}>₹{selectedProduct.price}</span>
-                {selectedProduct.mrp > selectedProduct.price && (
-                  <span style={{ marginLeft: 8, textDecoration: 'line-through', color: '#94a3b8' }}>₹{selectedProduct.mrp}</span>
-                )}
-              </div>
-              <button
-                type="button"
-                className="btn btn-green"
-                onClick={() => {
-                  addToCart(selectedProduct, 'Mart');
-                  setSelectedProduct(null);
-                  setShowCart(true);
-                }}
-              >
-                Add to Cart
-              </button>
             </div>
           </div>
         </div>
